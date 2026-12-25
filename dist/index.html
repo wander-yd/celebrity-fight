@@ -16,6 +16,7 @@
             <div class="arena-vitals">
               <div id="health" aria-label="Health"></div>
               <div id="equipped" aria-label="Equipped items"></div>
+              <div id="partner-health" class="partner-health" aria-label="Other Hunter's health" hidden></div>
             </div>
             <nav class="arena-actions" aria-label="Game menu">
               <button id="pause" class="small icon-button" aria-label="Pause or resume" title="Pause or resume"><svg class="ui-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M8 5v14M16 5v14" stroke-width="4"/></svg></button>
@@ -84,6 +85,7 @@
     <script src="input-touch.js?v=50"></script>
     <script src="input.js?v=50"></script>
     <script src="https://unpkg.com/peerjs@1.5.5/dist/peerjs.min.js" crossorigin="anonymous"></script>
+    <script src="transport.js?v=50"></script>
     <script src="network.js?v=50"></script>
     <script src="game.js?v=50"></script>
   </body>

@@ -15,10 +15,12 @@ const VoidWeapon = (() => {
       });
       return true;
     }
+    // `aim` is a point, or a function giving each swinging actor its own point.
     function update(arena, dt, aim) {
       for (const swing of arena.room.melee) {
         if (!swing.clone && aim) {
-          swing.origin.face = Math.atan2(aim.y - swing.origin.y, aim.x - swing.origin.x);
+          const at = typeof aim === 'function' ? aim(swing.origin) : aim;
+          swing.origin.face = Math.atan2(at.y - swing.origin.y, at.x - swing.origin.x);
           if (swing.elapsed < rules.windup) swing.face = swing.origin.face;
         }
         swing.elapsed += dt;

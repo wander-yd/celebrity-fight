@@ -5,7 +5,7 @@ const { harness } = require('./harness.cjs');
 let now = 1000;
 const env = { performance: { now: () => now }, setTimeout: () => 0, clearTimeout() {} };
 vm.createContext(env);
-for (const file of ['weapon.js', 'pickup.js', 'actor-state.js', 'projectile.js', 'effects.js', 'boss-skills.js', 'core.js', 'controller.js', 'network.js']) {
+for (const file of ['weapon.js', 'pickup.js', 'actor-state.js', 'projectile.js', 'effects.js', 'boss-skills.js', 'core.js', 'controller.js', 'transport.js', 'network.js']) {
   vm.runInContext(fs.readFileSync('dist/' + file, 'utf8'), env, { filename: file });
 }
 const { Arena, PLAYER_ABILITIES } = env.VoidArena;
@@ -62,7 +62,7 @@ env.Peer = FakePeer;
 const newest = () => [...peers.values()].at(-1);
 function device() {
   const d = { game: new Arena(() => .5), exits: [], status: {} };
-  d.net = Net.create({ game: d.game, onStatus: s => d.status = s, onConnected: () => d.game.startDuel(), onExit: m => d.exits.push(m) });
+  d.net = Net.create({ game: d.game, onStatus: s => d.status = s, onConnected: (role, hunters) => { d.game.startDuel(hunters); d.started = (d.started || 0) + 1; }, onExit: m => d.exits.push(m) });
   return d;
 }
 function link() {
@@ -73,6 +73,10 @@ function link() {
   const guest = newest();
   guest.ready();
   guest.pending();
+  assert.ok(!boss.net.connected && !hunter.net.connected, 'the host decides when to start');
+  assert.match(hunter.status.text, /waiting for the host/i);
+  assert.equal(boss.status.hunters, 1);
+  assert.equal(boss.net.start(), true);
   assert.ok(boss.net.connected && hunter.net.connected);
   boss.game.duel.countdown = 0;
   return { boss, hunter };
@@ -272,4 +276,130 @@ function run(pair, steps, command = idle) {
   assert.equal(pair.hunter.game.bossSlam.phase, 'windup', 'the Hunter sees the warning');
   pair.boss.net.leave();
   pass('match sounds and the shockwave warning reach the Hunter');
+}
+// One Boss and two Hunters.
+function trio() {
+  const boss = device(), hunters = [device(), device()];
+  boss.net.host();
+  newest().ready();
+  for (const hunter of hunters) {
+    hunter.net.join(boss.status.code);
+    const guest = newest();
+    guest.ready();
+    guest.pending();
+  }
+  assert.ok([boss, ...hunters].every(d => d.net.connected && d.started === 1), 'a full room starts by itself');
+  boss.game.duel.countdown = 0;
+  return { boss, hunters };
+}
+function play({ boss, hunters }, steps, commands = []) {
+  for (let i = 0; i < steps; i++) {
+    now += 1000 / 60;
+    arrive();
+    hunters.forEach((h, slot) => {
+      if (!h.net.connected) return;
+      h.net.sendHunterInput(commands[slot] || idle);
+      h.net.tick(STEP);
+    });
+    boss.game.step(STEP, {}, boss.net.hunterInput());
+    boss.net.tick(STEP);
+  }
+}
+const near = (a, b) => Math.hypot(a.x - b.x, a.y - b.y) < 6;
+{
+  const match = trio(), { boss, hunters: [one, two] } = match, host = boss.game;
+  assert.ok(host.partner && host.boss.maxhp > 190, 'the Boss gets more health against two');
+  play(match, 40, [{ ...idle, moveX: -1 }, { ...idle, moveY: 1 }]);
+  play(match, 10);
+  assert.ok(host.player.x < 200 && host.partner.y > 500, 'each Hunter moves on its own');
+  assert.ok(near(one.game.player, host.player) && near(one.game.partner, host.partner));
+  assert.ok(near(two.game.player, host.partner) && near(two.game.partner, host.player), 'each device controls its own Hunter');
+  assert.equal(two.game.player.slot, 1);
+  // Jump, swing and damage stay separate.
+  two.net.requestJump();
+  play(match, 4);
+  assert.ok(host.partner.jump > 0 && host.player.jump === 0 && two.game.player.jump > 0);
+  play(match, 60);
+  Object.assign(host.partner, { x: host.boss.x - 60, y: host.boss.y });
+  play(match, 10);
+  const hp = host.boss.hp;
+  play(match, 30, [idle, { ...idle, attackHeld: true, aimAngle: 0 }]);
+  assert.ok(host.boss.hp < hp, 'the second Hunter hits');
+  assert.ok(two.game.room.melee.every(s => s.origin === two.game.player), 'its swing belongs to it on its own device');
+  assert.ok(one.game.room.melee.every(s => s.origin === one.game.partner));
+  play(match, 40);
+  // The shockwave can hit both, once each.
+  host.player.inv = host.partner.inv = 0;
+  Object.assign(host.player, { x: host.boss.x - 90, y: host.boss.y });
+  Object.assign(host.partner, { x: host.boss.x, y: host.boss.y + 90 });
+  const before = host.hunters().map(h => h.hp);
+  host.practiceBossSlam();
+  play(match, 90);
+  assert.deepEqual(host.hunters().map(h => h.hp), before.map(n => n - 1));
+  // One down: the match goes on, and nothing targets or respawns the downed Hunter.
+  host.player.hp = 1; host.player.inv = 0;
+  host.hurt(host.player);
+  play(match, 90);
+  assert.equal(host.duel.winner, null);
+  assert.equal(host.player.hp, 0);
+  assert.equal(host.nearestHunter(host.boss), host.partner);
+  const x = host.player.x;
+  play(match, 20, [{ ...idle, moveX: 1, attackHeld: true }, idle]);
+  assert.equal(host.player.x, x, 'a downed Hunter cannot act');
+  host.partner.hp = 1; host.partner.inv = 0;
+  host.hurt(host.partner);
+  play(match, 4);
+  assert.ok([boss, one, two].every(d => d.game.duel.winner === 'boss'), 'the Boss wins when both are down');
+  assert.equal(boss.net.start(), true);
+  host.duel.countdown = 0;
+  play(match, 4);
+  assert.ok([boss, one, two].every(d => !d.game.duel.winner && d.game.player.hp === 6 && d.game.partner.hp === 6), 'the rematch resets everyone');
+  host.damage(host.boss, 9999);
+  play(match, 4);
+  assert.ok([boss, one, two].every(d => d.game.duel.winner === 'hunter'));
+  boss.net.leave();
+  assert.ok([one, two].every(d => /disconnected/.test(d.exits[0])));
+  pass('one Boss fights two Hunters: separate control, hits, knockouts, result and rematch');
+}
+{
+  const match = trio(), { boss, hunters: [one, two] } = match;
+  one.net.leave();
+  play(match, 6);
+  assert.ok(boss.net.connected && two.net.connected, 'the others play on');
+  assert.equal(boss.game.player.hp, 0);
+  assert.equal(two.game.duel.winner, null);
+  assert.match(two.game.message, /left/);
+  play(match, 200);
+  assert.equal(two.game.messageTime, 0, 'the note goes away');
+  boss.net.start();
+  play(match, 4);
+  assert.equal(boss.game.partner, null, 'the rematch is one against one');
+  assert.equal(two.game.partner, null);
+  boss.game.duel.countdown = 0;
+  const x = boss.game.player.x;
+  play(match, 30, [null, { ...idle, moveX: -1 }]);
+  assert.ok(boss.game.player.x < x - 60 && near(two.game.player, boss.game.player), 'the remaining Hunter controls the only Hunter');
+  two.net.leave();
+  assert.match(boss.exits[0], /disconnected/);
+  pass('a Hunter can leave; the match and the rematch go on without them');
+}
+{
+  const boss = device(), hunter = device();
+  boss.net.host();
+  newest().ready();
+  hunter.net.join(boss.status.code);
+  const guest = newest();
+  guest.ready();
+  guest.pending();
+  hunter.net.leave();
+  assert.equal(boss.status.hunters, 0);
+  assert.match(boss.status.text, /waiting for your friends/i, 'leaving the lobby reopens the place');
+  assert.equal(boss.net.start(), false, 'nobody to fight');
+  hunter.net.join(boss.status.code);
+  const again = newest();
+  again.ready();
+  again.pending();
+  assert.equal(boss.net.start(), true);
+  boss.net.leave();
+  pass('friends can leave and rejoin the lobby');
 }

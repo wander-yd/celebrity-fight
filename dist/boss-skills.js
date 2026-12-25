@@ -5,7 +5,7 @@ const VoidBossSkills = Object.freeze({
   SLAM: Object.freeze({ windup: .55, cooldown: 4.5, reach: 190, speed: 300, thickness: 8 }),
   // Player-controlled Boss only; no campaign Boss uses it.
   tickSlam(arena, dt, distance) {
-    const slam = arena.bossSlam, boss = arena.boss, hunter = arena.player, rules = this.SLAM;
+    const slam = arena.bossSlam, boss = arena.boss, rules = this.SLAM;
     if (!slam) return;
     if (slam.phase === 'windup') {
       if (boss.dead || boss.stun > 0) {
@@ -21,10 +21,12 @@ const VoidBossSkills = Object.freeze({
       return;
     }
     slam.r += rules.speed * dt;
-    if (!slam.hit && hunter.hp > 0 && hunter.jump <= 0 && Math.abs(distance(slam, hunter) - slam.r) < hunter.r + rules.thickness) {
-      slam.hit = true;
-      arena.hurt();
-    }
+    // Once per Hunter.
+    arena.hunters().forEach((hunter, slot) => {
+      if (slam.hits.includes(slot) || hunter.hp <= 0 || hunter.jump > 0 || Math.abs(distance(slam, hunter) - slam.r) >= hunter.r + rules.thickness) return;
+      slam.hits.push(slot);
+      arena.hurt(hunter);
+    });
     if (slam.r >= rules.reach) arena.bossSlam = null;
   },
   // These two chapter-three moves are also exposed separately in Debug's

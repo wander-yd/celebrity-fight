@@ -460,14 +460,20 @@ function draw() {
     }
     ctx.restore();
   }
-  const jumpHeight = Math.sin(p.jump / PLAYER_ABILITIES.jump.duration * Math.PI) * 34;
-  const heroVisible = p.hp > 0 && (g.mode === 'reward' || p.inv <= 0 || Math.floor(p.inv * 14) % 2 === 0 || g.mode.startsWith('tutorial'));
+  const heroes = g.hunters().map(hunter => ({
+    hunter,
+    height: Math.sin(hunter.jump / PLAYER_ABILITIES.jump.duration * Math.PI) * 34,
+    visible: hunter.hp > 0 && (g.mode === 'reward' || hunter.inv <= 0 || Math.floor(hunter.inv * 14) % 2 === 0 || g.mode.startsWith('tutorial'))
+  }));
   if (pixels) {
-    VoidArt.figures(g, jumpHeight, heroVisible);
+    VoidArt.figures(g, heroes);
     for (const c of r.clones) text('CROSSFIRE ' + c.life.toFixed(1) + 's', c.x, c.y + 30, 10, '#d5bbff', 'center');
     for (const e of r.mobs) if (e.hp > 0) drawMob(e, ctx, g.chapter, true);
     drawBoss(true);
-  } else drawFigures(r, p, jumpHeight, heroVisible);
+  } else drawFigures(r, heroes);
+  if (g.partner) for (const { hunter, height } of heroes) {
+    if (hunter.hp > 0 && !(networkTest.isClient && hunter === p)) text(networkTest.isClient ? 'TEAMMATE' : 'HUNTER ' + (hunter.slot + 1), hunter.x, hunter.y - 60 - height, 11, hunter.slot ? '#ffffff' : '#9cc0ff', 'center', true);
+  }
   for (const l of r.labels) {
     ctx.save();
     ctx.globalAlpha = clamp(l.life * 2, 0, 1);
@@ -509,10 +515,10 @@ function draw() {
   }
   ctx.restore();
   if (pixels) VoidArt.veil();
-  drawOpponentArrow();
+  drawOpponentArrows();
 }
 // Plain figures and combat effects, for browsers that cannot create the pixel layers.
-function drawFigures(r, p, jumpHeight, heroVisible) {
+function drawFigures(r, heroes) {
   for (const c of r.clones) {
     ctx.save();
     ctx.globalAlpha = .4;
@@ -523,23 +529,25 @@ function drawFigures(r, p, jumpHeight, heroVisible) {
   }
   for (const e of r.mobs) if (e.hp > 0) drawMob(e);
   drawBoss();
-  if (p.jump > 0) {
-    ellipse(p.x, p.y, PLAYER_ABILITIES.landing.radius, PLAYER_ABILITIES.landing.radius, '#d9fb7615');
-    ctx.strokeStyle = '#d9fb76aa';
-    ctx.setLineDash([5, 5]);
-    ctx.lineWidth = 2;
-    ctx.beginPath();
-    ctx.arc(p.x, p.y, PLAYER_ABILITIES.landing.radius, 0, Math.PI * 2);
-    ctx.stroke();
-    ctx.setLineDash([]);
-  }
-  if (heroVisible) {
-    if (jumpHeight > 0) {
-      const near = 1 - jumpHeight / 34 * .35;
-      ellipse(p.x, p.y + 9, 19 * near, 7 * near, '#000a');
+  for (const { hunter: p, height: jumpHeight, visible: heroVisible } of heroes) {
+    if (p.jump > 0) {
+      ellipse(p.x, p.y, PLAYER_ABILITIES.landing.radius, PLAYER_ABILITIES.landing.radius, '#d9fb7615');
+      ctx.strokeStyle = '#d9fb76aa';
+      ctx.setLineDash([5, 5]);
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.arc(p.x, p.y, PLAYER_ABILITIES.landing.radius, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.setLineDash([]);
     }
-    person(p.x, p.y - jumpHeight, 'trump', 1, ctx, jumpHeight);
-    downwardCash(p, jumpHeight);
+    if (heroVisible) {
+      if (jumpHeight > 0) {
+        const near = 1 - jumpHeight / 34 * .35;
+        ellipse(p.x, p.y + 9, 19 * near, 7 * near, '#000a');
+      }
+      person(p.x, p.y - jumpHeight, 'trump', 1, ctx, jumpHeight);
+      downwardCash(p, jumpHeight);
+    }
   }
   for (const s of r.swings) {
     ctx.save();
@@ -610,16 +618,23 @@ function drawFloor(theme) {
   ctx.strokeRect(ARENA.left, ARENA.top, ARENA.size, ARENA.size);
   ctx.restore();
 }
-// Online, each player has a different view; point at an opponent outside it.
-function drawOpponentArrow() {
+// Online, each player has a different view; point at opponents outside it, and at a teammate.
+function drawOpponentArrows() {
   if (!game.duel || game.duel.winner) return;
-  const at = camera.worldToScreen(networkTest.isClient ? game.boss : game.player), margin = 28;
+  if (!networkTest.isClient) for (const hunter of game.bodies()) drawArrow(hunter, '#ffa07d');
+  else {
+    drawArrow(game.boss, '#ffa07d');
+    if (game.partner?.hp > 0) drawArrow(game.partner, '#9cc0ff');
+  }
+}
+function drawArrow(target, color) {
+  const at = camera.worldToScreen(target), margin = 28;
   if (at.x >= 0 && at.x <= camera.width && at.y >= 0 && at.y <= camera.height) return;
   const x = clamp(at.x, margin, camera.width - margin), y = clamp(at.y, margin, camera.height - margin);
   ctx.save();
   ctx.translate(x, y);
   ctx.rotate(Math.atan2(at.y - y, at.x - x));
-  ctx.fillStyle = '#ffa07d';
+  ctx.fillStyle = color;
   ctx.strokeStyle = '#101b24';
   ctx.lineWidth = 3;
   ctx.beginPath();

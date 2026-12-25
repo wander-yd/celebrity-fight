@@ -78,6 +78,9 @@ const VoidArt = (() => {
     g.drawImage(cache.get(id), -CX, -CY);
     g.restore();
   }
+  // The second online Hunter wears a white suit.
+  const WHITE = { '#2f4a80': '#d9dbe6', '#4365a8': '#ffffff', '#20345e': '#a3a8bd', '#1a2440': '#7d8299' };
+  const suited = (art, second) => second ? (r, e) => art((c, ...at) => r(WHITE[c] || c, ...at), e) : art;
   const shadow = (x, y, w) => oval('#0b0d2290', x, y, w, 3);
 
   // The bundle follows the aim, so it is re-plotted for each angle instead of being
@@ -157,23 +160,30 @@ const VoidArt = (() => {
     m.seen = true;
     return m;
   }
-  function update(game) {
-    if (room !== game.room || game.time < clock) reset(game);
-    const dt = clamp(game.time - clock, 0, .1), p = game.player, b = game.boss;
-    clock = game.time;
-    trauma = Math.max(0, trauma - dt * 2.6);
-    for (const m of actors.values()) m.seen = false;
-    const hero = track('hero', p, dt), step = Math.floor(hero.stride / 26);
+  function trackHero(key, p, dt) {
+    const hero = track(key, p, dt), step = Math.floor(hero.stride / 26);
     if (hero.air && p.jump <= 0) {
       hero.squash = 1;
       dust(p.x, p.y + 10, 9, 75);
       trauma = Math.max(trauma, .45);
     }
     if (hero.step !== undefined && step !== hero.step && p.jump <= 0 && hero.go > .5) dust(p.x, p.y + 12, 2, 18);
-    if (p.hp < hero.hp) trauma = Math.max(trauma, .7);
+    if (p.hp < hero.hp) {
+      trauma = Math.max(trauma, .7);
+      if (p.hp <= 0) dust(p.x, p.y + 10, 14, 90);
+    }
     hero.step = step;
     hero.air = p.jump > 0;
     hero.hp = p.hp;
+  }
+  function update(game) {
+    if (room !== game.room || game.time < clock) reset(game);
+    const dt = clamp(game.time - clock, 0, .1), p = game.player, b = game.boss;
+    clock = game.time;
+    trauma = Math.max(0, trauma - dt * 2.6);
+    for (const m of actors.values()) m.seen = false;
+    trackHero('hero', p, dt);
+    if (game.partner) trackHero('partner', game.partner, dt);
     for (const e of game.room.mobs) {
       if (e.hp <= 0) continue;
       const m = track(e.id, e, dt);
@@ -207,7 +217,7 @@ const VoidArt = (() => {
     }
     for (const [key, m] of actors) if (!m.seen) {
       actors.delete(key);
-      if (key === 'hero') continue;
+      if (key === 'hero' || key === 'partner') continue;
       const a = Math.atan2(m.y - p.y, m.x - p.x), big = key === 'boss';
       if (!big && !IMP[m.type]) continue;
       impact(m.x, m.y, big ? 40 : 18, big);
@@ -237,11 +247,12 @@ const VoidArt = (() => {
   }
 
   // --- Figures --------------------------------------------------------------
-  function arm(x0, y0, x1, y1) {
+  function arm(x0, y0, x1, y1, second) {
+    const [cloth, lit] = second ? [WHITE['#2f4a80'], WHITE['#4365a8']] : ['#2f4a80', '#4365a8'];
     const n = Math.max(1, Math.ceil(Math.hypot(x1 - x0, y1 - y0))), at = i => [Math.round(x0 + (x1 - x0) * i / n), Math.round(y0 + (y1 - y0) * i / n)];
     for (let i = 0; i <= n; i++) { const [x, y] = at(i); box(INK, x - 2, y - 3, 4, 6); box(INK, x - 3, y - 2, 6, 4); }
-    for (let i = 0; i <= n; i++) { const [x, y] = at(i); box('#2f4a80', x - 2, y - 2, 4, 4); }
-    for (let i = 0; i <= n; i++) { const [x, y] = at(i); box('#4365a8', x - 2, y - 2, 3, 1); }
+    for (let i = 0; i <= n; i++) { const [x, y] = at(i); box(cloth, x - 2, y - 2, 4, 4); }
+    for (let i = 0; i <= n; i++) { const [x, y] = at(i); box(lit, x - 2, y - 2, 3, 1); }
     const [x, y] = at(n);
     box('#f4f1e6', x - 2, y - 2, 4, 4);
   }
@@ -250,19 +261,19 @@ const VoidArt = (() => {
       side = Math.cos(origin.face || 0) < 0 ? -1 : 1,
       x = X(pose.hx + Math.cos(angle) * reach), y = Y(pose.hy - height + Math.sin(angle) * reach + 4),
       sx = X(origin.x) + side * 7, sy = Y(origin.y - height + 13) - 13;
-    if (Math.hypot(x - sx, y - sy) > 5) arm(sx, sy, x - Math.round(Math.cos(angle) * 3), y - Math.round(Math.sin(angle) * 3));
+    if (Math.hypot(x - sx, y - sy) > 5) arm(sx, sy, x - Math.round(Math.cos(angle) * 3), y - Math.round(Math.sin(angle) * 3), origin.slot === 1);
     bundle(x, y, angle);
     box(INK, x - 3, y - 2, 6, 5);
     box(INK, x - 2, y - 3, 4, 7);
     box('#ffa45f', x - 2, y - 2, 4, 5);
     box('#ffbf82', x - 2, y - 2, 3, 1);
   }
-  function hero(p, height = 0) {
-    const m = actors.get('hero') || { stride: 0, go: 0, side: 1, squash: 0 }, away = Math.sin(p.face || 0) < -.72,
+  function hero(p, height = 0, key = 'hero') {
+    const second = p.slot === 1, m = actors.get(key) || { stride: 0, go: 0, side: 1, squash: 0 }, away = Math.sin(p.face || 0) < -.72,
       frame = height > 0 ? 'air' : m.go > .4 ? 1 + Math.floor(m.stride / 14) % 4 : 0, x = X(p.x), foot = Y(p.y + 13);
     shadow(x, foot, 10 - Math.round(height / 12));
     if (away) weapon(p, height);
-    stamp('hero' + frame + away, heroArt(frame, away), x, foot - Math.round(height / cell), m.side < 0, false, 1 + m.squash * .18, 1 - m.squash * .22);
+    stamp('hero' + frame + away + (second ? 'white' : ''), suited(heroArt(frame, away), second), x, foot - Math.round(height / cell), m.side < 0, false, 1 + m.squash * .18, 1 - m.squash * .22);
     if (!away) weapon(p, height);
   }
   function boss(b, chapter, practising) {
@@ -431,8 +442,8 @@ const VoidArt = (() => {
     } else for (const radius of [6, 10]) ring(s.kind === 'echo' ? '#9ff7d1' : s.kind === 'clone' ? '#d4b1ff' : '#fff0a5', x - Math.round(Math.cos(a) * 3), y - Math.round(Math.sin(a) * 3), radius, 2, 0, a - .9, a + .9);
   }
   // Everything that stands on the floor, drawn small and enlarged as one picture.
-  function figures(game, jumpHeight, heroVisible) {
-    const p = game.player, room = game.room, width = Math.ceil(camera.viewWidth / cell) + 14, height = Math.ceil(camera.viewHeight / cell) + 14;
+  function figures(game, heroes) {
+    const room = game.room, width = Math.ceil(camera.viewWidth / cell) + 14, height = Math.ceil(camera.viewHeight / cell) + 14;
     if (!layer || layer.width !== width || layer.height !== height) layer = surface(width, height);
     g = layer.getContext('2d');
     g.imageSmoothingEnabled = false;
@@ -448,14 +459,16 @@ const VoidArt = (() => {
       shadow(X(kit.x), Y(kit.y + 12), 10);
       stamp('kit', kitArt, X(kit.x), Y(kit.y + 12) - (Math.sin(clock * 4) > 0 ? 2 : 1));
     }
-    if (p.jump > 0) {
+    for (const { hunter: p } of heroes) if (p.jump > 0) {
       ring('#d9fb76', X(p.x), Y(p.y), PLAYER_ABILITIES.landing.radius / cell, 1, 4);
       oval('#0b0d22b0', X(p.x), Y(p.y + 13), 7, 2);
     }
     const list = room.mobs.filter(e => e.hp > 0 && IMP[e.type]).map(e => [e.y, () => mob(e, game.chapter)]);
     for (const c of room.clones) list.push([c.y, () => { g.globalAlpha = .45; hero(c); g.globalAlpha = 1; }]);
     if (game.boss && !game.boss.dead) list.push([game.boss.y + 8, () => boss(game.boss, game.chapter, game.mode === 'bossPractice' || game.pausedFrom === 'bossPractice')]);
-    if (heroVisible) list.push([p.y, () => hero(p, jumpHeight)]);
+    heroes.forEach(({ hunter, height, visible }, i) => {
+      if (visible) list.push([hunter.y, () => hero(hunter, height, i ? 'partner' : 'hero')]);
+    });
     for (const [, show] of list.sort((a, b) => a[0] - b[0])) show();
     for (const s of room.swings) slash(s);
     for (const s of room.shots) shot(s);

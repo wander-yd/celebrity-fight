@@ -13,8 +13,8 @@ function showNetworkStatus(state) {
 const networkTest = VoidNetwork.create({
   game,
   onStatus: showNetworkStatus,
-  onConnected() {
-    game.startDuel();
+  onConnected(role, hunters) {
+    game.startDuel(hunters);
     updateSoundButton('network-sound');
     release();
     syncOverlay();
@@ -38,6 +38,10 @@ document.getElementById('slam').onpointerdown = e => {
   e.preventDefault();
   playerController.slam();
 };
+// A downed online Hunter watches the teammate who is still fighting.
+function watchedHunter() {
+  return game.player.hp <= 0 && game.partner?.hp > 0 ? game.partner : game.player;
+}
 function loop(t) {
   syncCameraRoom();
   keyboardController.refreshAim();
@@ -64,7 +68,7 @@ function loop(t) {
     return game.mode === mode && game.room === room;
   });
   syncCameraRoom();
-  if (!document.hidden && ['play', 'bossPractice', 'tutorial', 'tutorialSuccess', 'reward'].includes(game.mode)) camera.follow(game.mode === 'bossPractice' && !networkTest.isClient ? game.boss : game.player, cameraDt);
+  if (!document.hidden && ['play', 'bossPractice', 'tutorial', 'tutorialSuccess', 'reward'].includes(game.mode)) camera.follow(game.mode === 'bossPractice' && !networkTest.isClient ? game.boss : watchedHunter(), cameraDt);
   keyboardController.refreshAim();
   syncOverlay();
   hud();
