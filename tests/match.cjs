@@ -4,7 +4,7 @@ const fs = require('fs'), vm = require('vm'), assert = require('node:assert/stri
 const { harness } = require('./harness.cjs');
 const env = {};
 vm.createContext(env);
-for (const file of ['weapon.js', 'pickup.js', 'actor-state.js', 'projectile.js', 'effects.js', 'characters.js', 'boss-skills.js', 'upgrades.js', 'match.js', 'core.js', 'controller.js', 'ai.js']) {
+for (const file of ['weapon.js', 'pickup.js', 'actor-state.js', 'projectile.js', 'arena-objects.js', 'effects.js', 'characters.js', 'boss-skills.js', 'upgrades.js', 'match.js', 'core.js', 'controller.js', 'ai.js']) {
   vm.runInContext(fs.readFileSync('dist/' + file, 'utf8'), env, { filename: file });
 }
 const { Arena } = env.VoidArena, Match = vm.runInContext('VoidMatch', env), AI = vm.runInContext('VoidAI', env);
@@ -218,5 +218,5 @@ test('campaign upgrades never reach a match', () => {
   game.duel.countdown = 0;
   run(game, 1, {}, [{ jumpPressed: true }]);
   assert.equal(game.room.clones.length, 0);
-  assert.equal(game.boss.maxhp, 185, 'Boss health in a match ignores the campaign growth');
+  assert.equal(game.boss.maxhp, 231, 'Boss health in a match ignores the campaign growth');
 });

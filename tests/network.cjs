@@ -5,7 +5,7 @@ const { harness } = require('./harness.cjs');
 let now = 1000;
 const env = { performance: { now: () => now }, setTimeout: () => 0, clearTimeout() {} };
 vm.createContext(env);
-for (const file of ['weapon.js', 'pickup.js', 'actor-state.js', 'projectile.js', 'effects.js', 'characters.js', 'boss-skills.js', 'upgrades.js', 'match.js', 'core.js', 'controller.js', 'ai.js', 'transport.js', 'network.js']) {
+for (const file of ['weapon.js', 'pickup.js', 'actor-state.js', 'projectile.js', 'arena-objects.js', 'effects.js', 'characters.js', 'boss-skills.js', 'upgrades.js', 'match.js', 'core.js', 'controller.js', 'ai.js', 'transport.js', 'network.js']) {
   vm.runInContext(fs.readFileSync('dist/' + file, 'utf8'), env, { filename: file });
 }
 const { Arena, PLAYER_ABILITIES } = env.VoidArena;
@@ -142,7 +142,7 @@ function run(pair, steps, command = idle) {
   for (let i = 0; i < 185; i++) game.step(STEP, {}, { mx: 0, my: 0 });
   game.step(STEP, { mx: 1 }, { mx: 0, my: 0 });
   assert.ok(game.boss.x > x);
-  game.player.hp = 1; game.player.inv = 0;
+  game.player.hp = 1; game.player.inv = game.player.ear = 0;
   game.hurt();
   for (let i = 0; i < 120; i++) game.step(STEP, { attack: true }, { mx: 0, my: 0 });
   assert.equal(game.duel.winner, 'boss');
@@ -341,7 +341,7 @@ const near = (a, b) => Math.hypot(a.x - b.x, a.y - b.y) < 6;
   play(match, 90);
   assert.deepEqual(host.hunters().map(h => h.hp), before.map(n => n - 1));
   // One down: the match goes on, and nothing targets or respawns the downed Hunter.
-  host.player.hp = 1; host.player.inv = 0;
+  host.player.hp = 1; host.player.inv = host.player.ear = 0;
   host.hurt(host.player);
   play(match, 90);
   assert.equal(host.duel.winner, null);
@@ -350,14 +350,14 @@ const near = (a, b) => Math.hypot(a.x - b.x, a.y - b.y) < 6;
   const x = host.player.x;
   play(match, 20, [{ ...idle, moveX: 1, attackHeld: true }, idle]);
   assert.equal(host.player.x, x, 'a downed Hunter cannot act');
-  host.partner.hp = 1; host.partner.inv = 0;
+  host.partner.hp = 1; host.partner.inv = host.partner.ear = 0;
   host.hurt(host.partner);
   play(match, 4);
   assert.ok([boss, one, two].every(d => d.game.duel.winner === 'boss'), 'the Boss wins when both are down');
   assert.equal(boss.net.start(), true);
   host.duel.countdown = 0;
   play(match, 4);
-  assert.ok([boss, one, two].every(d => !d.game.duel.winner && d.game.player.hp === 6 && d.game.partner.hp === 6), 'the rematch resets everyone');
+  assert.ok([boss, one, two].every(d => !d.game.duel.winner && d.game.player.hp === d.game.player.maxhp && d.game.partner.hp === d.game.partner.maxhp), 'the rematch resets everyone');
   host.damage(host.boss, 9999);
   play(match, 4);
   assert.ok([boss, one, two].every(d => d.game.duel.winner === 'hunter'));

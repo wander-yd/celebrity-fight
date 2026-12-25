@@ -299,3 +299,11 @@ Every politician can be played as Hunter or Boss with different skills, against 
 Unchanged: campaign combat, Bosses and chapters; host authority. Out of scope: new campaign chapters, difficulty settings, more than one Boss.
 
 Acceptance: every skill on both sides can hit; computer matches finish with every politician; one person can choose, start, restart and change politician without a keyboard; two friends and one computer Hunter can finish an online match. Balance with people and real phones remain human tests.
+
+## Arena objects and Trump's own rules slice — 0.11.0 / Build57
+
+Walls, pillars, crates, barrels and springboards stand in every campaign level and match. Trump follows Andrew's note: he keeps growing, the hat comes after 20 hits, the ear is a second chance, he builds walls and fires people. Boss minions are a guard, a chaser and a shooter.
+
+Open: whether the hat should double damage or make him invincible (double damage for now). Out of scope: the other politicians' own ideas, items dropped in matches, new characters.
+
+Acceptance: no start place is blocked; every path around objects can be walked; both sides can use and be hurt by barrels; computer matches still finish; the objects are the same on every device.

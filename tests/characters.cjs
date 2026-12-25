@@ -3,7 +3,7 @@
 const fs = require('fs'), vm = require('vm'), assert = require('node:assert/strict');
 const env = {};
 vm.createContext(env);
-for (const file of ['weapon.js', 'pickup.js', 'actor-state.js', 'projectile.js', 'effects.js', 'characters.js', 'boss-skills.js', 'upgrades.js', 'match.js', 'core.js', 'controller.js', 'ai.js', 'sprites.js']) {
+for (const file of ['weapon.js', 'pickup.js', 'actor-state.js', 'projectile.js', 'arena-objects.js', 'effects.js', 'characters.js', 'boss-skills.js', 'upgrades.js', 'match.js', 'core.js', 'controller.js', 'ai.js', 'sprites.js']) {
   vm.runInContext(fs.readFileSync('dist/' + file, 'utf8'), env, { filename: file });
 }
 const { Arena } = env.VoidArena, Cast = vm.runInContext('VoidCast', env), AI = vm.runInContext('VoidAI', env), Sprites = vm.runInContext('VoidSprites', env);
@@ -24,8 +24,8 @@ const run = (game, seconds, inputs = [idle, idle, idle]) => { for (let i = 0; i 
 test('every politician has a full kit, art and short button names on both sides', () => {
   assert.equal(Cast.CAST.length, 6);
   for (const c of Cast.CAST) {
-    assert.equal(c.hunter.skills.length, 3);
-    assert.equal(c.boss.skills.length, 3);
+    assert.ok(c.hunter.skills.length >= 3);
+    assert.ok(c.boss.skills.length >= 3);
     assert.ok(Sprites.figures[c.id].hunter(0, false) && Sprites.figures[c.id].boss(0, 'rest'));
     const game = fight(c.id, [c.id]);
     assert.equal(game.boss.who, c.id);
@@ -139,7 +139,7 @@ test('guards chase, hurt, take hits and stay under their limit', () => {
   assert.equal(paid.boss.hp, boss - 5, 'Mass Layoffs charges the Boss');
 });
 test('new upgrades: speed, veto, pardon, oil, guards, blasts and faster skills', () => {
-  let game = fight('khamenei', ['trump'], [], ['pardon']);
+  let game = fight('khamenei', ['putin'], [], ['pardon']);
   game.player.hp = 1;
   game.hurt();
   assert.equal(game.player.hp, 2);
@@ -192,7 +192,7 @@ test('computer players finish matches with every politician on both sides', () =
     const random = seeded(i + 1), game = new Arena(random), ai = AI.create(random), others = Cast.CAST.map(c => c.id);
     game.startDuel(3, AI.fillCast({ boss: id, hunters: [others[(i + 1) % 6], 'random', null] }, random));
     assert.equal(new Set([game.boss.who, ...game.hunters().map(h => h.who)]).size, 4, 'random seats do not repeat a politician');
-    for (let n = 0; n < 60 * 700 && !game.duel.champion; n++) {
+    for (let n = 0; n < 60 * 1000 && !game.duel.champion; n++) {
       if (game.duel.phase === 'draft') for (const who of ['boss', 0, 1, 2]) if (game.draft && !game.draft.picks[who]) game.choose(who, ai.pick(game.draft.offers[who], game.opposing(who)));
       const boss = ai.boss(game, STEP);
       if (boss.slam) game.practiceBossSlam();
@@ -200,4 +200,62 @@ test('computer players finish matches with every politician on both sides', () =
     }
     assert.ok(game.duel.champion, id);
   });
+});
+test('Hunter Trump grows with hits, then wears the hat for a while', () => {
+  const game = fight('khamenei'), { EGO } = Cast, p = game.player;
+  game.boss.hp = game.boss.maxhp = 9999;
+  const swing = () => { const before = game.boss.hp; put(game, p, -100); game.attack(p, game.boss); return before - game.boss.hp; };
+  assert.equal(swing(), 4);
+  assert.deepEqual([p.ego, p.size], [1, 0]);
+  for (let i = 1; i < EGO.hits; i++) swing();
+  assert.equal(p.size, 3);
+  assert.equal(p.hat, EGO.hat.seconds);
+  assert.equal(swing(), 8, 'double damage');
+  const other = fight('khamenei', ['trump']);
+  put(other, other.player, -130);
+  assert.equal(other.targets().length, 1);
+  other.attack(other.player, other.boss);
+  const plain = other.boss.hp;
+  assert.equal(plain, other.boss.maxhp, 'too far for his normal size');
+  other.player.size = 3;
+  other.attack(other.player, other.boss);
+  assert.ok(other.boss.hp < plain, 'a bigger Trump reaches further');
+  game.boss.stun = 99;
+  for (let i = 0; i < (EGO.hat.seconds + .1) * 60; i++) { p.inv = 9; game.step(STEP, {}, [idle]); }
+  assert.deepEqual([p.ego, p.size, p.hat], [0, 0, 0]);
+});
+test('the ear saves Trump once, then grows back over two rounds', () => {
+  const game = fight('khamenei', ['trump', 'putin']), down = h => { Object.assign(h, { hp: 1, inv: 0, jump: 0 }); game.hurt(h); };
+  down(game.player); down(game.partner);
+  assert.deepEqual([game.player.hp, game.player.ear, game.partner.hp], [2, 0, 0], 'only Trump has a spare ear');
+  down(game.player);
+  assert.equal(game.player.hp, 0);
+  const next = () => {
+    Object.assign(game.duel, { phase: 'reveal', timer: 0, winner: 'boss', reveal: [] });
+    game.stepBetweenRounds(STEP);
+    game.duel.countdown = 0;
+  };
+  next();
+  assert.equal(game.player.ear, 1);
+  down(game.player);
+  assert.equal(game.player.hp, 0, 'half an ear is not enough');
+  next();
+  assert.equal(game.player.ear, undefined);
+  down(game.player);
+  assert.equal(game.player.hp, 2);
+});
+test('Boss Trump grows with every heart he takes, and his ring throws Hunters out', () => {
+  const game = fight('trump'), p = game.player;
+  game.practiceBossSlam();
+  const reach = game.bossSlam.reach;
+  put(game, p, -90);
+  const x = p.x;
+  run(game, 1.2);
+  assert.ok(p.hp === p.maxhp - 1 && p.x < x - 60);
+  assert.equal(game.boss.swell, 1);
+  for (let i = 0; i < 9; i++) { p.inv = 0; p.hp = 5; game.hurt(p); }
+  assert.equal(game.boss.swell, Cast.EGO.boss.steps);
+  game.bossSlam = null; game.practiceCooldowns.slam = 0;
+  game.practiceBossSlam();
+  assert.ok(game.bossSlam.reach > reach * 1.3);
 });

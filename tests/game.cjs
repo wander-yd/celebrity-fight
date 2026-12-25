@@ -9,6 +9,7 @@ vm.runInContext(fs.readFileSync('dist/weapon.js', 'utf8'), env);
 vm.runInContext(fs.readFileSync('dist/pickup.js', 'utf8'), env);
 vm.runInContext(fs.readFileSync('dist/actor-state.js', 'utf8'), env);
 vm.runInContext(fs.readFileSync('dist/projectile.js', 'utf8'), env);
+vm.runInContext(fs.readFileSync('dist/arena-objects.js', 'utf8'), env);
 vm.runInContext(fs.readFileSync('dist/effects.js', 'utf8'), env);
 vm.runInContext(fs.readFileSync('dist/characters.js', 'utf8'), env);
 vm.runInContext(fs.readFileSync('dist/boss-skills.js', 'utf8'), env);
@@ -623,6 +624,9 @@ test('Golden Parachute, Veto, Pardon and Campaign Donors work, and improve with 
     g = armed(...Array(copies).fill('pardon'));
     Object.assign(g.player, { hp: 1, inv: 0 });
     g.hurt();
+    assert.deepEqual([g.player.hp, g.player.ear], [2, 0], 'the ear goes first');
+    Object.assign(g.player, { hp: 1, inv: 0 });
+    g.hurt();
     assert.equal(g.mode, 'play');
     assert.equal(g.player.hp, hearts);
     Object.assign(g.player, { hp: 1, inv: 0 });
@@ -771,6 +775,7 @@ test('Boss follows the chapter2 conveyor just like other grounded bodies', () =>
   const g = fresh();
   g.chapter = 2;
   g.setupChapter();
+  g.room.objects = [];
   g.createBoss();
   const b = g.boss;
   b.grace = 0;

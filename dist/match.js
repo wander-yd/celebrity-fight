@@ -15,7 +15,7 @@ const VoidMatch = (() => {
     { id: 'rush', name: 'Golden Parachute', icon: '⇗', action: 'Land → run faster', desc: 'You move 45% faster for 1.5 seconds after every landing.', counters: ['oil', 'mines', 'barrage'] },
     { id: 'veto', name: 'Veto', icon: '⊘', action: 'Attack → destroy shots', desc: 'Your attack wipes out Boss shots right in front of you.', counters: ['spray'] },
     { id: 'pardon', name: 'Presidential Pardon', icon: '♥', action: 'Go down → get back up', desc: 'Once a round, you stand up again with 2 hearts.', counters: ['rage', 'drain'] },
-    { id: 'sweep', name: 'Mass Layoffs', icon: '✂', action: 'Beat a guard → hurt the Boss', desc: 'A defeated guard explodes and costs the Boss 5 health. Your hits on guards do double.', counters: ['agents'], needs: 'guards' }
+    { id: 'sweep', name: 'Mass Layoffs', icon: '✂', action: 'Beat a minion → hurt the Boss', desc: 'A defeated minion explodes and costs the Boss 5 health. Your hits on minions do double.', counters: ['agents'], needs: 'guards' }
   ];
   const BOSS = [
     { id: 'spray', name: 'Executive Order', icon: '✺', action: '1st skill → 30% more shots', desc: 'More shots and smaller gaps.', counters: ['bounce', 'clone'] },
@@ -24,7 +24,7 @@ const VoidMatch = (() => {
     { id: 'armor', name: 'Diplomatic Immunity', icon: '⛨', action: 'Stomps no longer stagger you', desc: 'Landings still hurt, but cannot stop you, push you or cancel your 3rd skill.', counters: ['landing', 'settle'] },
     { id: 'haste', name: 'Motorcade', icon: '»', action: 'Move 25% faster', desc: 'Chase one Hunter down or get away from two.', counters: ['landing', 'clone'] },
     { id: 'drain', name: 'Tax Refund', icon: '✚', action: 'Hit a Hunter → heal', desc: 'Each heart you take gives back 8 health.', counters: ['chain', 'pull'] },
-    { id: 'agents', name: 'Secret Service', icon: '♟', action: '2nd skill → also calls a guard', desc: 'A guard chases the nearest Hunter. Five guards at most.', counters: ['clone', 'rush'] },
+    { id: 'agents', name: 'Secret Service', icon: '♟', action: '2nd skill → also calls a minion', desc: 'A guard, a chaser or a shooter joins you. Five at most.', counters: ['clone', 'rush'] },
     { id: 'oil', name: 'Oil Spill', icon: '●', action: 'Move → leave slowing puddles', desc: 'Hunters who step in them move 40% slower. Jumping over is safe.', counters: ['settle', 'rush'] },
     { id: 'mines', name: 'Red Lines', icon: '✖', action: '3rd skill → four blasts around you', desc: 'Four warned blasts go off around you when it ends.', counters: ['landing', 'pull'] },
     { id: 'rage', name: 'Martial Law', icon: '⚡', action: 'Low health → faster skills', desc: 'Below half health, every skill comes back 30% sooner.', counters: ['chain', 'veto'] }

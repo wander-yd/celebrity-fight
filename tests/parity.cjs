@@ -19,7 +19,7 @@ const old = prior('core.js'),
 function make(source, chapter, boss, items) {
   const env = {};
   vm.createContext(env);
-  if (source === current) for (const module of ['weapon', 'pickup', 'actor-state', 'projectile', 'effects', 'characters', 'boss-skills', 'upgrades']) vm.runInContext(fs.readFileSync('dist/' + module + '.js', 'utf8'), env);
+  if (source === current) for (const module of ['weapon', 'pickup', 'actor-state', 'projectile', 'arena-objects', 'effects', 'characters', 'boss-skills', 'upgrades']) vm.runInContext(fs.readFileSync('dist/' + module + '.js', 'utf8'), env);
   vm.runInContext(source, env);
   let seed = 811;
   const g = new env.VoidArena.Arena(() => {
@@ -29,6 +29,10 @@ function make(source, chapter, boss, items) {
   g.newRun();
   g.chapter = chapter;
   g.setupChapter();
+  // Arena objects were added in Build57; compare the open floor.
+  delete g.room.objects;
+  // So was growing with hits.
+  g.feedEgo = () => {};
   g.items = items;
   g.player.x = 480;
   g.player.y = 360;
