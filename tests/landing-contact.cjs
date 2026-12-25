@@ -2,6 +2,11 @@
 const fs = require('node:fs'), vm = require('node:vm'), assert = require('node:assert/strict');
 const env = {};
 vm.createContext(env);
+vm.runInContext(fs.readFileSync('dist/weapon.js', 'utf8'), env);
+vm.runInContext(fs.readFileSync('dist/actor-state.js', 'utf8'), env);
+vm.runInContext(fs.readFileSync('dist/projectile.js', 'utf8'), env);
+vm.runInContext(fs.readFileSync('dist/effects.js', 'utf8'), env);
+vm.runInContext(fs.readFileSync('dist/boss-skills.js', 'utf8'), env);
 vm.runInContext(fs.readFileSync('dist/core.js', 'utf8'), env);
 const { Arena } = env.VoidArena;
 let passed = 0;

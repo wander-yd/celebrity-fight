@@ -1,0 +1,69 @@
+'use strict';
+
+// Primary weapon behavior. Controllers only request an attack; this module
+// owns the shared melee swing timing and hit resolution for any actor.
+const VoidWeapon = (() => {
+  function create({ rules, dist, angleDiff }) {
+    function beginSwing(arena, origin, target, clone = false) {
+      if (arena.room.melee.some(s => s.origin === origin && s.elapsed < rules.cycle)) return false;
+      arena.room.melee.push({
+        origin,
+        face: Math.atan2(target.y - origin.y, target.x - origin.x),
+        clone,
+        elapsed: 0,
+        hit: false
+      });
+      return true;
+    }
+    function update(arena, dt, aim) {
+      for (const swing of arena.room.melee) {
+        if (!swing.clone && aim) {
+          swing.origin.face = Math.atan2(aim.y - swing.origin.y, aim.x - swing.origin.x);
+          if (swing.elapsed < rules.windup) swing.face = swing.origin.face;
+        }
+        swing.elapsed += dt;
+        if (swing.clone && swing.origin.life <= 0) {
+          swing.elapsed = 1;
+          continue;
+        }
+        if (!swing.hit && swing.elapsed >= rules.impact) {
+          swing.hit = true;
+          const origin = swing.origin, facing = origin.face;
+          attack(arena, origin, {
+            x: origin.x + Math.cos(swing.face) * 100,
+            y: origin.y + Math.sin(swing.face) * 100
+          }, swing.clone);
+          if (!swing.clone && aim) origin.face = facing;
+        }
+      }
+      arena.room.melee = arena.room.melee.filter(s => s.elapsed < rules.cycle);
+    }
+    function attack(arena, origin, target, clone = false) {
+      const face = Math.atan2(target.y - origin.y, target.x - origin.x), room = arena.room;
+      origin.face = face;
+      room.swings.push({
+        x: origin.x, y: origin.y, face, r: rules.range,
+        life: rules.trailDuration, max: rules.trailDuration, clone
+      });
+      let echoUsed = false;
+      const inCone = p => dist(origin, p) < rules.range + (p.r || 0) &&
+        Math.abs(angleDiff(Math.atan2(p.y - origin.y, p.x - origin.x), face)) < rules.arc / 2;
+      const candidates = arena.targets().filter(e => inCone(e)).sort((a, b) => dist(origin, a) - dist(origin, b));
+      for (const enemy of candidates) {
+        if (arena.shieldBlocks(enemy, origin)) {
+          arena.label(enemy.x, enemy.y - 32, 'BLOCK', '#a3e9f0');
+        } else {
+          arena.record(enemy, clone ? 'clone' : 'melee');
+          arena.damage(enemy, rules.damage, clone ? 'clone' : 'melee');
+        }
+        if (arena.has('bounce') && !echoUsed) {
+          arena.echo(enemy, [enemy.id]);
+          echoUsed = true;
+        }
+      }
+      if (!clone) arena.events.push('swing');
+    }
+    return Object.freeze({ beginSwing, update, attack });
+  }
+  return Object.freeze({ create });
+})();

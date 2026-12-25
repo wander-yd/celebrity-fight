@@ -1,5 +1,5 @@
 'use strict';
-const assert = require('node:assert/strict'), fs = require('node:fs'), vm = require('node:vm'), cp = require('node:child_process');
+const assert = require('node:assert/strict'), fs = require('node:fs'), vm = require('node:vm'), path = require('node:path');
 const { harness } = require('./harness.cjs');
 let passed = 0;
 function test(name, fn) { fn(); passed++; console.log('PASS ' + name); }
@@ -71,8 +71,8 @@ test('single tap remains pending through cooldown and is acknowledged only when 
   assert.equal(busy.run('playerController.read().attackPressed'), true, 'a rejected overlapping swing cannot consume a tap');
 });
 test('representative keyboard/touch combat replay matches Build41 before extraction', () => {
-  const sha = 'eb9a019c20fcfa2efb0b32f6db139a836ed931a7';
-  const prior = file => cp.execFileSync('git', ['show', sha + ':dist/' + file], { encoding: 'utf8' });
+  // Exact Build41 sources (eb9a019 in backups/celebrity-fight-build46.bundle); that commit is not in GitHub history.
+  const prior = file => fs.readFileSync(path.join(__dirname, 'fixtures/build41', file), 'utf8');
   for (const kind of ['keyboard', 'touch']) {
     const before = start({ sources: { 'input.js': prior('input.js'), 'game.js': prior('game.js'), 'ui.js': prior('ui.js') } }), after = start();
     const snapshot = h => h.run('JSON.stringify({mode:game.mode,player:game.player,room:game.room,time:game.time,items:game.items})');

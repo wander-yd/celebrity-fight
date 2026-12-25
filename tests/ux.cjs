@@ -57,7 +57,7 @@ test('opening uses the fitted arena; resize and pause preserve the run without v
 });
 test('Pause puts Resume before collapsed Controls and Build, with keyboard focus', () => {
   const h = start();
-  h.run("game.items=VoidArena.ITEMS.map(x=>x.id)");
+  h.run("game.items=VoidArena.UPGRADES.map(x=>x.id)");
   h.click('pause');
   const html = h.el('overlay').innerHTML;
   assert.ok(html.indexOf('id="resume"') < html.indexOf('id="pause-controls"'));
@@ -155,7 +155,7 @@ test('upgrade cards lead with action summaries, choose once, and preserve health
   assert.equal(h.run('game.chapter'), 2);
   assert.equal(h.run('game.items.length'), 1);
   assert.equal(h.run('game.mode'), 'play');
-  h.run("game.items=VoidArena.ITEMS.map(x=>x.id);game.debugJump(1,true);game.boss.grace=0;game.damage(game.boss,999);game.finishIfClear();game.player.x=game.room.pickup.x;game.player.y=game.room.pickup.y;game.step(.01);syncOverlay()");
+  h.run("game.items=VoidArena.UPGRADES.map(x=>x.id);game.debugJump(1,true);game.boss.grace=0;game.damage(game.boss,999);game.finishIfClear();game.player.x=game.room.pickup.x;game.player.y=game.room.pickup.y;game.step(.01);syncOverlay()");
   h.click('buildContinue');
   assert.equal(h.run('game.chapter'), 2);
 });

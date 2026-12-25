@@ -122,7 +122,7 @@ test('shared item values reach combat, pause, choices and Codex descriptions', (
   const h = harness(changed);
   h.click('start');
   h.click('skip');
-  h.run("game.items=VoidArena.ITEMS.map(x=>x.id);game.player.x=480;game.player.y=360;const target=game.spawnMob('shield',game.room,{x:530,y:360});target.hp=100;game.jump();assert.equal(game.room.clones[0].life,5);game.land();assert.equal(target.mark,7);assert.equal(game.room.fields.find(z=>z.kind==='settle').life,4);assert.equal(game.room.fields.find(z=>z.kind==='slow').life,6);for(let i=0;i<30;i++)game.record(target,'melee');game.updateFields(4.1);assert.equal(target.hp,84);");
+  h.run("game.items=VoidArena.UPGRADES.map(x=>x.id);game.player.x=480;game.player.y=360;const target=game.spawnMob('shield',game.room,{x:530,y:360});target.hp=100;game.jump();assert.equal(game.room.clones[0].life,5);game.land();assert.equal(target.mark,7);assert.equal(game.room.fields.find(z=>z.kind==='settle').life,4);assert.equal(game.room.fields.find(z=>z.kind==='slow').life,6);for(let i=0;i<30;i++)game.record(target,'melee');game.updateFields(4.1);assert.equal(target.hp,84);");
   h.click('pause');
   const pause = h.el('overlay').innerHTML;
   for (const value of ['4-second settlement', '3 to 12 damage', '5 seconds', '6-second slowing', '7 seconds']) assert.ok(pause.includes(value), value);
@@ -132,7 +132,7 @@ test('shared item values reach combat, pause, choices and Codex descriptions', (
   const guide = h.el('debug-body').innerHTML;
   for (const value of ['4-second settlement', '3 to 12 damage', '5 seconds', '6-second slowing', '7 seconds']) assert.ok(guide.includes(value), value);
   h.click('debug-close');
-  h.run("game.offer=VoidArena.ITEMS.filter(x=>['settle','clone','chain'].includes(x.id));game.mode='upgrade';syncOverlay()");
+  h.run("game.offer=VoidArena.UPGRADES.filter(x=>['settle','clone','chain'].includes(x.id));game.mode='upgrade';syncOverlay()");
   const choices = h.el('overlay').innerHTML;
   for (const value of ['4-second settlement', '5 seconds', '7 seconds']) assert.ok(choices.includes(value), value);
 });
