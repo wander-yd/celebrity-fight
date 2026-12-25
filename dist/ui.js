@@ -243,6 +243,51 @@ function setHudText(id, value) {
   const el = document.getElementById(id);
   if (el.textContent !== value) el.textContent = value;
 }
+// The three Boss skill slots, in button order. `short` is the name on a round button.
+const BOSS_SKILLS = [
+  { slot: 'volley', name: 'VOLLEY', cooldown: 1.5 },
+  { slot: 'strike', name: 'STRIKE', cooldown: 3.8 },
+  { slot: 'slam', name: 'SLAM', cooldown: VoidBossSkills.SLAM.cooldown }
+];
+const SKILL_CONTROLS = { volley: 'attack', strike: 'jump', slam: 'slam' };
+const skillWaits = {};
+// Marks one control as cooling (with seconds left) or ready. CSS draws both states.
+function showWait(el, wait, cooldown) {
+  const left = wait > 0 ? (Math.ceil(wait * 10) / 10).toFixed(1) : '';
+  if (el.dataset.wait !== left) el.dataset.wait = left;
+  el.style.setProperty('--charge', Math.round((1 - clamp(wait / cooldown, 0, 1)) * 100) + '%');
+}
+function updateSkills() {
+  const asBoss = game.mode === 'bossPractice' && !playsHunter(),
+    skills = game.bossSkills?.() || BOSS_SKILLS;
+  document.getElementById('skill-bar').hidden = !asBoss || inputMode === 'touch';
+  if (!asBoss) {
+    const jump = document.getElementById('jump'), attack = document.getElementById('attack'), wait = game.player.jumpCd;
+    setHudText('jump', 'JUMP');
+    showWait(jump, wait, PLAYER_ABILITIES.jump.cooldown);
+    jump.style.opacity = wait > 0 ? '.65' : '1';
+    jump.setAttribute('aria-label', wait > 0 ? 'Jump ready in ' + wait.toFixed(1) + ' seconds' : 'Jump ready');
+    setHudText('attack', 'ATTACK');
+    showWait(attack, 0, 1);
+    attack.style.opacity = '1';
+    attack.setAttribute('aria-label', 'Hold Attack; drag to aim');
+    return;
+  }
+  for (const { slot, name, short, cooldown } of skills) {
+    const wait = game.practiceCooldowns?.[slot] || 0, control = document.getElementById(SKILL_CONTROLS[slot]), cell = document.getElementById('skill-' + slot),
+      blocked = !game.bossCanAct() || slot === 'slam' && game.boss.stun > 0;
+    setHudText(control.id, short || name);
+    setHudText('skill-' + slot + '-name', name);
+    for (const el of [control, cell]) {
+      showWait(el, wait, cooldown);
+      el.style.opacity = blocked ? '.5' : '1';
+    }
+    control.setAttribute('aria-label', name + (wait > 0 ? ' ready in ' + wait.toFixed(1) + ' seconds' : ' ready'));
+    // The volley comes back too often for a sound of its own.
+    if (wait <= 0 && skillWaits[slot] > 0 && cooldown > 2) VoidSound.play('ready');
+    skillWaits[slot] = wait;
+  }
+}
 function hud() {
   const p = game.player,
     boss = game.boss;
@@ -262,7 +307,7 @@ function hud() {
   }
   setHudText('chapter-label', tutorial ? '' : game.duel ? 'ROUND ' + game.duel.round : game.mode === 'bossPractice' ? 'BOSS PRACTICE' : 'LEVEL ' + game.chapter + ' / ' + THEMES.length);
   setHudText('wave-label', tutorial ? '' : game.duel ? scoreLine() : game.mode === 'bossPractice' ? 'TRAINING HUNTER' : game.mode === 'reward' ? '' : boss ? 'MINIONS ' + game.remaining() : 'ENEMIES ' + game.spawned + ' / ' + game.waveTotal);
-  setHudText('boss-label', game.duel ? (boss.name + ' ' + upgradeIcons(game.duel.bossItems)).trim() : game.mode === 'bossPractice' ? 'Khamenei · Volley: click / Strike: SPACE' : game.mode === 'reward' ? 'ARENA CLEAR' : boss ? boss.dead ? 'BOSS DOWN · ENEMIES LEFT: ' + game.remaining() : bossName(game.theme) + (boss.hp < boss.maxhp * .5 ? ' / ENRAGED' : '') : tutorial ? 'PRACTICE' : 'NEXT: ' + bossName(game.theme));
+  setHudText('boss-label', game.duel ? (boss.name + ' ' + upgradeIcons(game.duel.bossItems)).trim() : game.mode === 'bossPractice' ? boss.name : game.mode === 'reward' ? 'ARENA CLEAR' : boss ? boss.dead ? 'BOSS DOWN · ENEMIES LEFT: ' + game.remaining() : bossName(game.theme) + (boss.hp < boss.maxhp * .5 ? ' / ENRAGED' : '') : tutorial ? 'PRACTICE' : 'NEXT: ' + bossName(game.theme));
   const meter = document.getElementById('boss-meter'),
     // Before the Boss arrives, the same bar fills as the wave spawns.
     percent = boss ? Math.max(0, boss.hp / boss.maxhp * 100) : game.spawned / game.waveTotal * 100;
@@ -273,32 +318,14 @@ function hud() {
   document.getElementById('boss-fill').style.background = boss ? '#d93a3f' : '#ffd15c';
   updateBossIntro();
   setHudText('jumptext', p.jumpCd > 0 ? 'Jump ready in ' + p.jumpCd.toFixed(1) + ' seconds' : 'Jump ready');
-  const jump = document.getElementById('jump');
-  const practice = game.mode === 'bossPractice' && !playsHunter(),
-    jumpCd = practice ? game.practiceCooldowns?.strike || 0 : p.jumpCd,
-    jumpReady = practice ? 3.8 : PLAYER_ABILITIES.jump.cooldown,
-    attackCd = practice ? game.practiceCooldowns?.volley || 0 : 0;
-  if (jump.textContent !== (practice ? 'STRIKE' : 'JUMP')) jump.textContent = practice ? 'STRIKE' : 'JUMP';
-  jump.style.opacity = jumpCd > 0 ? '.65' : '1';
-  const charge = Math.round((1 - clamp(jumpCd / jumpReady, 0, 1)) * 100);
-  jump.style.background = `linear-gradient(#1b2b4a,#1b2b4a) padding-box, conic-gradient(#d9fb76 ${charge}%,#45513d 0) border-box`;
-  jump.setAttribute('aria-label', practice ? jumpCd > 0 ? 'Missile strike ready in ' + jumpCd.toFixed(1) + ' seconds' : 'Missile strike ready' : p.jumpCd > 0 ? 'Jump ready in ' + p.jumpCd.toFixed(1) + ' seconds' : 'Jump ready');
-  const attack = document.getElementById('attack');
-  if (attack.textContent !== (practice ? 'VOLLEY' : 'ATTACK')) attack.textContent = practice ? 'VOLLEY' : 'ATTACK';
-  attack.style.opacity = practice && attackCd > 0 ? '.65' : '1';
-  attack.style.background = practice ? `linear-gradient(#571c25,#571c25) padding-box, conic-gradient(#d9fb76 ${Math.round((1 - clamp(attackCd / 1.5, 0, 1)) * 100)}%,#45513d 0) border-box` : '';
-  attack.setAttribute('aria-label', practice ? attackCd > 0 ? 'Volley ready in ' + attackCd.toFixed(1) + ' seconds' : 'Fire radial volley' : 'Hold Attack; drag to aim');
-  const slam = document.getElementById('slam'), slamCd = game.practiceCooldowns?.slam || 0;
-  slam.style.opacity = slamCd > 0 ? '.65' : '1';
-  slam.style.background = `linear-gradient(#1b2b4a,#1b2b4a) padding-box, conic-gradient(#d9fb76 ${Math.round((1 - slamCd / VoidBossSkills.SLAM.cooldown) * 100)}%,#45513d 0) border-box`;
-  slam.setAttribute('aria-label', slamCd > 0 ? 'Shockwave ready in ' + slamCd.toFixed(1) + ' seconds' : 'Shockwave ready');
+  updateSkills();
   updateTutorialInstruction();
   const message = document.getElementById('arena-message');
   const countdown = game.duel && !game.duel.winner ? Math.ceil(game.duel.countdown) : 0;
   const timer = document.getElementById('draft-timer');
   if (timer) setHudText('draft-timer', game.duel?.phase === 'draft' && !game.duel.side ? Math.ceil(game.duel.timer) + ' seconds left' : '');
   const down = playsHunter() && !!game.partner && !game.duel?.winner && p.hp <= 0 && game.partner.hp > 0;
-  message.hidden = !(countdown || down || game.messageTime > 0 && ['play', 'bossPractice'].includes(game.mode) && !introShown());
+  message.hidden = !(countdown || down || game.messageTime > 0 && (game.mode === 'play' || game.duel && game.mode === 'bossPractice') && !introShown());
   if (!message.hidden) setHudText('arena-message', countdown ? 'ROUND ' + game.duel.round + ' IN ' + countdown : down ? 'YOU ARE DOWN · TEAMMATE FIGHTS ON' : game.message);
   const prompt = document.getElementById('arena-prompt');
   prompt.hidden = game.mode !== 'reward';

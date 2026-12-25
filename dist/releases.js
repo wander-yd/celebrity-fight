@@ -3,11 +3,26 @@
 // Human-maintained release history. Dates use Asia/Kuala_Lumpur.
 // Current publication resolves by projectId + version; exact historical IDs are filled next release.
 const VoidReleases = Object.freeze({
-  "currentVersion": 52,
-  "displayVersion": "0.7.0",
+  "currentVersion": 53,
+  "displayVersion": "0.7.1",
   "projectId": "appgprj_6ad740f9f07081918e87fce2aa1f3a9f",
   "entries": [
     {
+      "version": 53,
+      "displayVersion": "0.7.1",
+      "date": "2026-12-25",
+      "type": "Clarity",
+      "title": "Boss skill cooldowns you can read",
+      "changes": [
+        "Playing the Boss with a keyboard shows all three skills at the bottom of the screen with their keys and the seconds left.",
+        "Touch buttons show the seconds left, fill up as the skill returns, and flash when it is ready. JUMP does the same for the Hunter.",
+        "With sound on, a short chime plays when the two slower Boss skills are ready.",
+        "Cooldown lengths and combat rules are unchanged."
+      ],
+      "verification": "Automated regressions and an emulated browser passed. Real phones still need a check."
+    },
+    {
+      "commitSha": "f1a9d92a60e6642fd5fedbdeaef5ff8011284278",
       "version": 52,
       "displayVersion": "0.7.0",
       "date": "2026-12-25",

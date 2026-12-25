@@ -59,6 +59,7 @@ const VoidSound = (() => {
     land() { note('sine', 120, 38, .2, .95); burst('lowpass', 900, 150, .14, .55); },
     blast() { burst('lowpass', 1500, 80, .45, .95); note('sine', 90, 30, .4, .9); },
     slam() { note('square', 75, 40, .32, .22); note('sine', 95, 35, .35, .8); },
+    ready() { note('triangle', 880, 880, .07, .22); note('triangle', 1320, 1320, .12, .22, .07); },
     phase() { note('sawtooth', 160, 420, .28, .2); note('sawtooth', 165, 430, .28, .2, .06); },
     bossdead() { burst('lowpass', 2000, 60, .5, .9); for (const [i, f] of [523, 659, 784, 1047].entries()) note('square', f, f, .18, .13, .16 + i * .09); }
   };

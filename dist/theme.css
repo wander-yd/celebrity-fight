@@ -153,9 +153,54 @@ body .overlay {
 }
 .network-status { font-size:15px; }
 .network-status button { min-height:44px; border:2px solid var(--line); border-radius:8px; background:var(--ink); color:var(--paper); font:700 15px/1 var(--text); }
-.touch { font-family:var(--text); font-size:17px; font-weight:700; }
-#slam { background:linear-gradient(#1b2b4a,#1b2b4a) padding-box, #d9fb76 border-box; font-size:15px; }
-#attack { background:#571c25; border-color:var(--gold); color:var(--paper); }
+/* Skill controls. data-wait holds the seconds left and is empty when ready;
+   --charge is how much of the cooldown has passed. */
+.touch, .skill { --face:#24407a; --charge:100%; }
+.touch { font-family:var(--text); font-size:17px; font-weight:700; line-height:1.1; background:linear-gradient(var(--face),var(--face)) padding-box, var(--gold) border-box; }
+#slam { font-size:15px; }
+#attack, #skill-volley { --face:#8f1f2b; }
+#attack { background:linear-gradient(var(--face),var(--face)) padding-box, var(--gold) border-box; border-color:transparent; color:var(--paper); }
+#game-stage .touch[data-wait]:not([data-wait=""]) {
+  background:conic-gradient(var(--face) var(--charge),#141c30 0) padding-box, conic-gradient(var(--gold) var(--charge),#46506b 0) border-box;
+  font-size:12px;
+}
+.touch[data-wait]:not([data-wait=""])::before { content:attr(data-wait); display:block; font-size:27px; line-height:1; font-variant-numeric:tabular-nums; }
+#slam[data-wait]:not([data-wait=""])::before { font-size:20px; }
+.touch[data-wait=""], .skill[data-wait=""] { animation:skill-ready .4s ease-out; }
+@keyframes skill-ready {
+  0% { box-shadow:0 0 0 0 #fff6d8; filter:brightness(1.9); }
+  100% { box-shadow:0 0 0 14px #fff6d800; filter:none; }
+}
+.skill-bar {
+  position:absolute;
+  z-index:2;
+  left:50%;
+  bottom:max(16px,env(safe-area-inset-bottom));
+  display:flex;
+  gap:10px;
+  transform:translateX(-50%);
+  pointer-events:none;
+}
+.skill-bar[hidden] { display:none; }
+.skill {
+  position:relative;
+  display:grid;
+  align-content:center;
+  justify-items:center;
+  gap:4px;
+  width:112px;
+  height:68px;
+  border:3px solid var(--gold);
+  border-radius:8px;
+  background:var(--face);
+  color:var(--paper);
+}
+.skill b { font:700 18px/1 var(--text); }
+.skill kbd { font:700 14px/1 var(--text); color:var(--paper-dim); }
+.skill:not([data-wait=""]) { border-color:#46506b; background:linear-gradient(90deg,var(--face) var(--charge),#141c30 0); }
+.skill:not([data-wait=""])::before { content:attr(data-wait); font:700 28px/1 var(--text); font-variant-numeric:tabular-nums; }
+.skill:not([data-wait=""]) kbd { display:none; }
+.skill:not([data-wait=""]) b { font-size:14px; }
 @media (max-width:650px) {
   .arena-vitals #health { font-size:26px; }
   .boss-panel { top:calc(max(10px,env(safe-area-inset-top)) + 50px); width:calc(100vw - 24px); }
@@ -206,6 +251,7 @@ body .overlay {
   100% { transform:translateX(100%); }
 }
 @media (prefers-reduced-motion:reduce) {
+  .touch[data-wait], .skill[data-wait] { animation:none; }
   .boss-intro { animation:none; }
   .boss-meter i { transition:none; }
 }
