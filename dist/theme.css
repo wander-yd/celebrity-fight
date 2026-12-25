@@ -269,6 +269,10 @@ body .overlay {
   .choice .choice-detail { font-size:14px; line-height:1.3; }
 }
 
+/* Phones held sideways with browser bars showing: the buttons matter more than the hints. */
+@media (max-height:380px) { #game-stage[data-screen="menu"] .key-hints { display:none; } }
+@media (max-width:350px) { .overlay .pause-settings .small { gap:3px; font-size:13px; } }
+
 /* Result */
 .result-stats { display:flex; flex-wrap:wrap; justify-content:center; gap:10px 34px; margin:6px 0 22px; }
 .result-stats dt { color:var(--paper-dim); font-size:16px; }

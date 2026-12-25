@@ -29,7 +29,8 @@ const VoidReleases = Object.freeze({
         "The main menu has Tutorial, Single Player and Multiplayer. Host a room as the Boss or join as the Hunter with a 5-character code.",
         "The online Hunter can jump, stomp and aim, and phone movement now works. While jumping, a shadow marks where you land."
       ],
-      "verification": "Automated regressions passed. Two emulated devices finished a full match over a local connection. Real devices on separate networks still need a playtest."
+      "verification": "Automated regressions passed. Two emulated devices finished a full match over a local connection. Real devices on separate networks still need a playtest.",
+      "commitSha": "db04e511b117562c9f7d5efe2c2707ed4b04b42b"
     },
     {
       "version": 48,

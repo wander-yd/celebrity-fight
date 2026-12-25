@@ -426,7 +426,7 @@ test('Updates shows the loaded release and ordered rollback milestones without c
   assert.ok(!html.includes('appgver_'));
   assert.ok(!html.includes('debug-wave-'));
   assert.equal(h.el('debug-tab-updates').getAttribute('aria-pressed'), 'true');
-  h.run("assert.equal(VoidReleases.entries[0].version,VoidReleases.currentVersion);for(let i=1;i<VoidReleases.entries.length;i++){const entry=VoidReleases.entries[i];assert.ok(entry.version<VoidReleases.entries[i-1].version);assert.match(entry.commitSha,/^[a-f0-9]{40}$/);assert.ok(entry.savedVersionId.startsWith(VoidReleases.projectId+'~appgver_'));}");
+  h.run("assert.equal(VoidReleases.entries[0].version,VoidReleases.currentVersion);for(let i=1;i<VoidReleases.entries.length;i++){const entry=VoidReleases.entries[i];assert.ok(entry.version<VoidReleases.entries[i-1].version);assert.match(entry.commitSha,/^[a-f0-9]{40}$/);if(entry.version<49)/* 49 onward publishes from GitHub, without a Sites version ID */assert.ok(entry.savedVersionId.startsWith(VoidReleases.projectId+'~appgver_'));}");
   assert.equal(h.run('JSON.stringify({mode:game.mode,time:game.time,player:game.player,room:game.room,items:game.items})'), snapshot);
   h.click('debug-tab-debug');
   assert.ok(h.el('debug-wave-0'));
