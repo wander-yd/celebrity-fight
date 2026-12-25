@@ -48,7 +48,8 @@ const VoidScene = (() => {
   function drawPortrait(canvas, chapter) {
     const paint = canvas.getContext('2d');
     paint.clearRect(0, 0, canvas.width, canvas.height);
-    person(canvas.width / 2, canvas.height * .82, RIVALS[chapter - 1], canvas.height / (chapter === 2 ? 98 : 78), paint);
+    if (chapter === 1 && VoidArt.supported) VoidArt.portrait(paint, canvas.width, canvas.height);
+    else person(canvas.width / 2, canvas.height * .82, RIVALS[chapter - 1], canvas.height / (chapter === 2 ? 98 : 78), paint);
   }
   return { drawMenu, drawPortrait };
 })();

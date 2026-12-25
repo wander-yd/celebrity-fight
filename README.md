@@ -147,3 +147,7 @@ The Boss host is the only device that advances combat, resolves hits and changes
 `theme.css` holds the visual identity and loads after `styles.css`: navy, red, gold and paper colours taken from the Donald character, with self-hosted fonts in `dist/fonts` (SIL Open Font License). `scene.js` draws the main-menu artwork and Boss portraits with the in-game characters. One centre bar shows wave progress, then Boss health. Each campaign Boss has a 2.4-second entrance strip that never pauses play. Pause and results can return to the main menu. The best score is stored in this browser under `void-arena-best`; runs with infinite hearts do not count. The in-combat Guide button is hidden; open it from Pause or the main menu.
 
 No combat rules or tuning changed.
+
+### Poster artwork, stage one
+
+`art.js` draws the Biden arena, Donald, Biden and the stage-one minions. Shapes are vector paths painted once into cached images at the screen's pixel density, so each figure costs a few image draws per frame. All shading and cast shadows share one light from the upper left. Walk, swing, throw, landing and hit motion is derived from combat state while drawing and never writes back to it; reduced-motion settings turn off screen shake. Browsers without `Path2D` keep the plain drawing. Chapters two and three, Boss Practice, online matches and the main menu still use the older figures in `render.js`.
