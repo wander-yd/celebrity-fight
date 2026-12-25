@@ -104,4 +104,14 @@ test('every playable figure draws each Hunter frame and Boss pose inside its spr
     drawn.push(who)}`);
   assert.equal(h.run('drawn.join()'), 'trump,biden,xi,khamenei,putin,kim');
 });
+test('Donald grows, loses an ear and wears the cap from optional fields, without touching the run', () => {
+  const h = start();
+  h.run('game.debugJump(1,false);game.spawnTimer=999;draw()');
+  h.run(`var before=JSON.stringify(game.room);for(const size of [undefined,0,1,2,3,9])for(const ear of [undefined,0,1,2])for(const hat of [undefined,0,.5,6])for(const face of [0,Math.PI,-Math.PI/2])for(const jump of [0,.3]){Object.assign(game.player,{size,ear,hat,face,jump});game.time+=1/60;draw();}`);
+  assert.equal(h.run('JSON.stringify(game.room)===before'), true);
+  h.run(`var same=(a,b)=>{const run=art=>{const out=[];art((...x)=>out.push(x),(...x)=>out.push(x));return JSON.stringify(out)};return run(a)===run(b)};`);
+  assert.equal(h.run("same(VoidSprites.heroArt(0,false),VoidSprites.heroArt(0,false,{size:0,ear:2,cap:false}))"), true);
+  for (const look of ['{size:1}', '{size:3}', '{ear:0}', '{ear:1}', '{cap:true}']) assert.equal(h.run('same(VoidSprites.heroArt(0,false),VoidSprites.heroArt(0,false,' + look + '))'), false, look);
+  assert.equal(h.run('same(VoidSprites.figures.trump.boss(0,"fired"),VoidSprites.figures.trump.boss(0,"rest"))'), false);
+});
 console.log(passed + ' artwork tests passed');

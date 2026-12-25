@@ -4,7 +4,7 @@
 // presentation-only motion. Reads combat state, never changes it.
 const VoidArt = (() => {
   const TAU = Math.PI * 2, {
-    INK, CREAM, IMP, heroArt, bossArts, impArt, fallenArt, plateSide, plateFront, poopArt, orbArt, coinArt, kitArt, missileArt
+    INK, CREAM, IMP, heroArt, earArt, capArt, bossArts, impArt, fallenArt, plateSide, plateFront, poopArt, orbArt, coinArt, kitArt, missileArt
   } = VoidSprites;
   const FIGURES = VoidSprites.figures;
   const supported = typeof document.createElement === 'function';
@@ -169,6 +169,9 @@ const VoidArt = (() => {
     m.sx = (actor.x - from.x) / d;
     m.sy = (actor.y - from.y) / d;
   }
+  // Donald's look follows three optional fields of the Hunter record: `size` 0 to 3,
+  // `ear` 0 (gone), 1 (half grown) or 2, and `hat`, the seconds left in the red cap.
+  const lookOf = p => (p.who || 'trump') === 'trump' ? { size: clamp(Math.round(p.size || 0), 0, 3), ear: p.ear ?? 2, cap: p.hat > 0 } : { size: 0, ear: 2, cap: false };
   const recoil = (m, axis, far) => Math.round((m.shove || 0) ** 2 * (m[axis] || 0) * far);
   function trackHero(key, p, dt) {
     const hero = track(key, p, dt), step = Math.floor(hero.stride / 26);
@@ -185,6 +188,17 @@ const VoidArt = (() => {
       if (key === 'hero' && (game.mode !== 'bossPractice' || playsHunter())) pain = 1;
       if (p.hp <= 0) dust(p.x, p.y + 10, 14, 90);
     }
+    const look = lookOf(p);
+    if (hero.look) {
+      if (look.ear < 1 && hero.look.ear > 0) addBit('ear', p.x, p.y, 34, -hero.side * 70, 20, 150, 1.3, 1);
+      if (look.size > hero.look.size) { hero.squash = 1; dust(p.x, p.y + 10, 6, 50); }
+      if (look.cap !== hero.look.cap) {
+        for (let i = 0; i < 10; i++) addBit('bill', p.x, p.y, 30, Math.cos(i * .63) * 110, Math.sin(i * .63) * 80, 130 + i % 3 * 30, .9, 1, i);
+        if (!look.cap) addBit('cap', p.x, p.y, 48, -hero.side * 60, 10, 130, 1, 1);
+        hero.squash = 1;
+      }
+    }
+    hero.look = look;
     hero.step = step;
     hero.air = p.jump > 0;
     hero.hp = p.hp;
@@ -318,9 +332,11 @@ const VoidArt = (() => {
     const pose = weaponPose(origin), angle = Math.atan2(pose.ty - pose.hy, pose.tx - pose.hx), reach = Math.hypot(pose.tx - pose.hx, pose.ty - pose.hy) - 30,
       side = Math.cos(origin.face || 0) < 0 ? -1 : 1,
       x = X(pose.hx + Math.cos(angle) * reach), y = Y(pose.hy - height + Math.sin(angle) * reach + 4),
-      sx = X(origin.x) + side * 7, sy = Y(origin.y - height + 13) - 13;
+      look = lookOf(origin), sx = X(origin.x) + side * (7 + look.size * 2), sy = Y(origin.y - height + 13) - 13;
     const who = origin.who || 'trump', [cloth, lit, skin, glow] = SLEEVES[who], sleeve = twin(origin) && who === 'trump' ? [WHITE[cloth], WHITE[lit]] : [cloth, lit];
     if (Math.hypot(x - sx, y - sy) > 5) arm(sx, sy, x - Math.round(Math.cos(angle) * 3), y - Math.round(Math.sin(angle) * 3), sleeve, who === 'trump' || who === 'biden');
+    // In the red cap he swings a double stack.
+    if (look.cap) bundle(x + Math.round(Math.sin(angle) * 9), y - Math.round(Math.abs(Math.cos(angle)) * 9), angle);
     held(who, x, y, angle, game.room.melee.some(m => m.origin === origin));
     box(INK, x - 3, y - 2, 6, 5);
     box(INK, x - 2, y - 3, 4, 7);
@@ -334,12 +350,19 @@ const VoidArt = (() => {
       frame = height > 0 ? 'air' : m.go > .4 ? 1 + Math.floor(m.stride / 14) % 4 : 0, x = X(p.x), foot = Y(p.y + 13);
     shadow(x, foot, 10 - Math.round(height / 12));
     if (away) weapon(p, height);
-    stamp('hero' + who + frame + away + (second ? 'white' : ''), suited(FIGURES[who].hunter(frame, away), second), x, foot - Math.round(height / cell), m.side < 0, false, 1 + m.squash * .18, 1 - m.squash * .22);
+const look = { ...lookOf(p), mirror: m.side < 0 }, plain = !look.size && look.ear > 1 && !look.cap, art = FIGURES[who].hunter(frame, away, look),
+      id = 'hero' + who + frame + away + (plain ? '' : look.size + '/' + look.ear + (look.cap ? 'cap' + look.mirror : '')), y = foot - Math.round(height / cell), sx = 1 + m.squash * .18, sy = 1 - m.squash * .22;
+    if (look.cap) {
+      // A gold outline, two pixels wide. It blinks in the last second as a warning.
+      const pale = Math.floor(clock * 8) % 2;
+      if (p.hat > 1 || pale) stamp(id + 'glow' + pale, (r, e) => art((c, x, y, w = 1, h = 1) => r(pale ? '#fff3b8' : '#ffd15c', x - 2, y - 2, w + 4, h + 4), (c, x, y, a, b) => e(pale ? '#fff3b8' : '#ffd15c', x, y, a + 2, b + 2)), x, y, m.side < 0, false, sx, sy);
+    }
+    stamp(id + (second ? 'white' : ''), suited(art, second), x, y, m.side < 0, false, sx, sy);
     if (!away) weapon(p, height);
   }
   function boss(b, chapter, practising) {
     const m = actors.get('boss') || { stride: 0, go: 0, side: 1, squash: 0, thrown: 0, raised: 0 },
-      step = m.go > .4 ? 1 + Math.floor(m.stride / 9) % 2 : 0, pose = m.raised > 0 ? 'up' : m.thrown > 0 ? 'out' : practising ? 'rest' : b.grace <= 0 && b.stun <= 0 && b.cd < .3 ? 'up' : 'rest',
+      step = m.go > .4 ? 1 + Math.floor(m.stride / 9) % 2 : 0, pose = game.bossSlam?.phase === 'windup' && b.who === 'trump' ? 'fired' : m.raised > 0 ? 'up' : m.thrown > 0 ? 'out' : practising ? 'rest' : b.grace <= 0 && b.stun <= 0 && b.cd < .3 ? 'up' : 'rest',
       x = X(b.x) + recoil(m, 'sx', 3), foot = Y(b.y + 20) + recoil(m, 'sy', 2);
     shadow(x, foot, 15);
     // The sprite faces left, toward its throwing arm.
@@ -409,6 +432,9 @@ const VoidArt = (() => {
         const w = k < .45 ? 3 : k < .75 ? 2 : 1;
         box('#cfd4ea', x, y - w, w, w);
         box('#8b93b8', x, y, w, 1);
+      } else if (q.kind === 'ear' || q.kind === 'cap') {
+        shadow(X(q.x), Y(q.y), 5);
+        if (k < .75 || Math.floor(q.age * 30) % 2) stamp(q.kind, q.kind === 'ear' ? earArt : capArt, x, y, q.kind === 'ear' && Math.floor(q.age * 9) % 2 > 0);
       } else if (k < .6 || Math.floor(q.age * 30) % 2) {
         shadow(X(q.x), Y(q.y), 9);
         stamp('fallen', fallenArt, x, y, q.spin < 0);
