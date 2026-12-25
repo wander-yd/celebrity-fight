@@ -8,15 +8,14 @@ function test(name, fn) {
   passed++;
   console.log('PASS ' + name);
 }
-// The base fixture has no Path2D, which is the plain-drawing fallback. Add the
-// browser pieces the poster artwork needs before art.js loads.
-function start() {
+// The base fixture cannot create canvases, which is the plain-drawing fallback.
+// Add that browser piece before art.js loads.
+function start(options) {
   const gradient = { addColorStop() {} };
   const h = harness(undefined, {
+    ...options,
     afterScript(file, { env }) {
       if (file !== 'render.js') return;
-      env.Path2D = class { rect() {} addPath() {} };
-      env.DOMMatrix = class { translate() { return this; } };
       env.document.createElement = () => ({ getContext: () => new Proxy({}, {
         get: (target, key) => key in target ? target[key] : /Gradient$/.test(key) ? () => gradient : () => {},
         set: (target, key, value) => (target[key] = value, true)
@@ -35,9 +34,10 @@ const redraw = h => {
   h.run('draw()');
   return images(h);
 };
-test('stage one uses the poster artwork; other arenas and Boss Practice keep the plain drawing', () => {
+test('stage one uses the pixel artwork; other arenas and Boss Practice keep the plain drawing', () => {
   const h = start();
-  assert.ok(redraw(h) > 5);
+  // The floor and the enlarged figure layer.
+  assert.equal(redraw(h), 2);
   for (const chapter of [2, 3]) {
     h.run(`game.chapter=${chapter};game.setupChapter()`);
     assert.equal(redraw(h), 0);
@@ -45,7 +45,7 @@ test('stage one uses the poster artwork; other arenas and Boss Practice keep the
   h.run("game.chapter=1;game.setupChapter();game.mode='bossPractice';game.createBoss()");
   assert.equal(redraw(h), 0);
 });
-test('a browser without Path2D still draws stage one', () => {
+test('a browser that cannot create canvases still draws stage one', () => {
   const h = harness();
   h.click('start');
   h.drawCalls.length = 0;
@@ -74,12 +74,13 @@ test('a paused fight holds still', () => {
   h.run('draw()');
   assert.equal(JSON.stringify(h.drawCalls.map(call => call.filter(value => typeof value !== 'object'))), first);
 });
-test('a hurt hero fades instead of disappearing', () => {
-  const h = start();
-  h.run('game.player.inv=0');
-  const normal = redraw(h);
-  h.run('game.player.inv=1.5/14');
-  assert.equal(redraw(h), normal);
-  assert.ok(h.drawCalls.some(call => call[0] === 'set' && call[1] === 'globalAlpha' && call[2] === .65));
+test('every art pixel covers a whole number of screen pixels', () => {
+  for (const [width, height] of [[390, 844], [844, 390], [1280, 720], [1920, 1080], [320, 568]]) {
+    const h = start({ width, height });
+    h.drawCalls.length = 0;
+    h.run('draw()');
+    const [, image, , , drawn] = h.drawCalls.find(call => call[0] === 'drawImage'), k = drawn / image.width * h.run('camera.scale*viewDpr');
+    assert.ok(Math.abs(k - Math.round(k)) < 1e-9 && k >= 1, width + 'x' + height + ' ' + k);
+  }
 });
 console.log(passed + ' artwork tests passed');

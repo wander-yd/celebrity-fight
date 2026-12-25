@@ -148,6 +148,6 @@ The Boss host is the only device that advances combat, resolves hits and changes
 
 No combat rules or tuning changed.
 
-### Poster artwork, stage one
+### Pixel artwork, stage one
 
-`art.js` draws the Biden arena, Donald, Biden and the stage-one minions. Shapes are vector paths painted once into cached images at the screen's pixel density, so each figure costs a few image draws per frame. All shading and cast shadows share one light from the upper left. Walk, swing, throw, landing and hit motion is derived from combat state while drawing and never writes back to it; reduced-motion settings turn off screen shake. Browsers without `Path2D` keep the plain drawing. Chapters two and three, Boss Practice, online matches and the main menu still use the older figures in `render.js`.
+`art.js` draws the Biden arena, Donald, Biden and the stage-one minions. Sprites are hand-placed pixels with an automatic one-pixel outline, cached after first use. Figures and effects are drawn on a small canvas and enlarged, with each art pixel covering a whole number of screen pixels so all pixels stay square and equal. Walk, swing, throw, landing and hit motion is derived from combat state while drawing and never writes back to it; reduced-motion settings turn off screen shake. Chapters two and three, Boss Practice, online matches and the main menu still use the older figures in `render.js`.
