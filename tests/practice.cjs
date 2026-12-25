@@ -84,3 +84,60 @@ function ticks(game, count, input = {}) {
   assert.equal(game.practiceCooldowns, null, 'practice state does not leak into a normal run');
   console.log('PASS Practice pause/resume and normal-run reset are isolated');
 }
+
+{
+  const duel = () => {
+    const game = new Arena(() => .5);
+    game.startDuel();
+    game.duel.countdown = 0;
+    game.player.inv = game.boss.grace = 0;
+    game.player.x = game.boss.x - 90;
+    game.player.y = game.boss.y;
+    return game;
+  };
+  const idle = { mx: 0, my: 0 };
+  const play = (game, steps, jumpAt = -1, boss = {}) => {
+    for (let i = 0; i < steps; i++) game.step(1 / 60, boss, { ...idle, jumpPressed: i === jumpAt });
+  };
+  let game = duel();
+  const hp = game.player.hp, x = game.boss.x;
+  assert.equal(game.practiceBossSlam(), true);
+  assert.equal(game.practiceBossSlam(), false, 'own cooldown');
+  assert.equal(game.practiceBossVolley() || game.practiceBossStrike(), false, 'no other attack during the windup');
+  play(game, 30, -1, { mx: 1 });
+  assert.equal(game.boss.x, x, 'the Boss stands still while winding up');
+  assert.equal(game.player.hp, hp, 'the warning itself is harmless');
+  play(game, 60);
+  assert.equal(game.player.hp, hp - 1, 'one hit when standing');
+  assert.equal(game.bossSlam, null);
+  assert.equal(game.practiceBossStrike(), true, 'the other skills keep their own cooldowns');
+
+  game = duel();
+  game.practiceBossSlam();
+  play(game, 90, 33);
+  assert.equal(game.player.hp, hp, 'a jump clears the ring');
+
+  game = duel();
+  game.player.x = game.boss.x - 260;
+  game.practiceBossSlam();
+  play(game, 90);
+  assert.equal(game.player.hp, hp, 'out of reach is safe');
+
+  game = duel();
+  game.practiceBossSlam();
+  play(game, 5);
+  game.boss.stun = .45;
+  play(game, 60);
+  assert.equal(game.bossSlam, null);
+  assert.equal(game.player.hp, hp, 'staggering the Boss cancels it');
+
+  game = duel();
+  game.duel.countdown = 1;
+  assert.equal(game.practiceBossSlam(), false, 'not during the countdown');
+  game.newRun();
+  assert.equal(game.bossSlam, null);
+
+  game = fresh();
+  for (let i = 0; i < 1800; i++) { game.practiceBossSlam(); game.step(1 / 60, {}); assert.equal(game.mode, 'bossPractice'); }
+  console.log('PASS Boss shockwave warns, hits once, and is beaten by a jump, distance or a stagger');
+}

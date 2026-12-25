@@ -32,9 +32,9 @@ function uiIcon(name) {
   };
   return '<svg class="ui-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">' + paths[name] + '</svg>';
 }
-function updateSoundButton() {
-  const control = document.getElementById('sound');
-  control.innerHTML = uiIcon(sound ? 'volume' : 'mute') + (sound ? ' SOUND ON' : ' SOUND OFF');
+function updateSoundButton(id = 'sound') {
+  const control = document.getElementById(id);
+  control.innerHTML = uiIcon(sound ? 'volume' : 'mute') + (id !== 'sound' ? '' : sound ? ' SOUND ON' : ' SOUND OFF');
   control.setAttribute('aria-label', sound ? 'Mute sound' : 'Unmute sound');
   control.setAttribute('title', sound ? 'Mute sound' : 'Unmute sound');
   control.setAttribute('aria-pressed', String(sound));
@@ -225,6 +225,10 @@ function hud() {
   attack.style.opacity = practice && attackCd > 0 ? '.65' : '1';
   attack.style.background = practice ? `linear-gradient(#571c25,#571c25) padding-box, conic-gradient(#d9fb76 ${Math.round((1 - clamp(attackCd / 1.5, 0, 1)) * 100)}%,#45513d 0) border-box` : '';
   attack.setAttribute('aria-label', practice ? attackCd > 0 ? 'Volley ready in ' + attackCd.toFixed(1) + ' seconds' : 'Fire radial volley' : 'Hold Attack; drag to aim');
+  const slam = document.getElementById('slam'), slamCd = game.practiceCooldowns?.slam || 0;
+  slam.style.opacity = slamCd > 0 ? '.65' : '1';
+  slam.style.background = `linear-gradient(#1b2b4a,#1b2b4a) padding-box, conic-gradient(#d9fb76 ${Math.round((1 - slamCd / VoidBossSkills.SLAM.cooldown) * 100)}%,#45513d 0) border-box`;
+  slam.setAttribute('aria-label', slamCd > 0 ? 'Shockwave ready in ' + slamCd.toFixed(1) + ' seconds' : 'Shockwave ready');
   updateTutorialInstruction();
   const message = document.getElementById('arena-message');
   const countdown = game.duel && !game.duel.winner ? Math.ceil(game.duel.countdown) : 0;
@@ -336,8 +340,8 @@ function updateTutorialInstruction() {
 
 function controlDescription() {
   if (game.mode === 'bossPractice' && networkTest.isActive && networkTest.isClient) return inputMode === 'touch' ? 'Left stick: move · Hold ATTACK: auto aim · Drag ATTACK: manual aim · JUMP: dodge and stomp' : 'WASD / arrows: move · Mouse: aim + hold click to attack · SPACE: dodge and stomp';
-  if (game.mode === 'bossPractice' && networkTest.isActive) return inputMode === 'touch' ? 'Left stick: move Boss · VOLLEY: radial shots · STRIKE: warned missile' : 'WASD / arrows: move Boss · Hold click: radial volley · SPACE: warned missile strike';
-  if (game.mode === 'bossPractice') return inputMode === 'touch' ? 'Left stick: move Boss · VOLLEY: radial shots · STRIKE: warned missile' : 'WASD / arrows: move Boss · Hold click: radial volley · SPACE: warned missile strike · P / ESC: pause';
+  if (game.mode === 'bossPractice' && networkTest.isActive) return inputMode === 'touch' ? 'Left stick: move Boss · VOLLEY: radial shots · STRIKE: warned missile · SLAM: close shockwave' : 'WASD / arrows: move Boss · Hold click: radial volley · SPACE: warned missile strike · E: close shockwave';
+  if (game.mode === 'bossPractice') return inputMode === 'touch' ? 'Left stick: move Boss · VOLLEY: radial shots · STRIKE: warned missile · SLAM: close shockwave' : 'WASD / arrows: move Boss · Hold click: radial volley · SPACE: warned missile strike · E: close shockwave · P / ESC: pause';
   return inputMode === 'touch' ? 'Left stick: move · Hold ATTACK: auto aim · Drag ATTACK: manual aim · JUMP: jump' : 'WASD / arrows: move · Mouse: aim + hold click to attack · SPACE: jump · P / ESC: pause';
 }
 function updateControlHints() {

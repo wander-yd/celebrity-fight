@@ -147,6 +147,7 @@ body .overlay {
 .network-status { font-size:15px; }
 .network-status button { min-height:44px; border:2px solid var(--line); border-radius:8px; background:var(--ink); color:var(--paper); font:700 15px/1 var(--text); }
 .touch { font-family:var(--text); font-size:17px; font-weight:700; }
+#slam { background:linear-gradient(#1b2b4a,#1b2b4a) padding-box, #d9fb76 border-box; font-size:15px; }
 #attack { background:#571c25; border-color:var(--gold); color:var(--paper); }
 @media (max-width:650px) {
   .arena-vitals #health { font-size:26px; }

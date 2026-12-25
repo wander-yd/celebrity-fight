@@ -429,6 +429,7 @@ function draw() {
     }
     text((z.kind === 'settle' ? 'SETTLEMENT' : z.kind === 'pull' ? 'PULL' : 'SLOW ZONE') + ' ' + z.life.toFixed(1) + 's', z.x, z.y - z.r + 20, 11, '#ffe9ab', 'center', true);
   }
+  if (!pixels) drawShockwave();
   if (!pixels) for (const h of r.hazards) {
     ellipse(h.x, h.y, h.r, h.r, h.done ? '#ffb97566' : '#ff725020');
     ctx.strokeStyle = '#ffa07d';
@@ -628,6 +629,26 @@ function drawOpponentArrow() {
   ctx.closePath();
   ctx.stroke();
   ctx.fill();
+  ctx.restore();
+}
+// Windup: the full reach fills in. Wave: a solid ring the Hunter must jump.
+function drawShockwave() {
+  const slam = game.bossSlam, rules = VoidBossSkills.SLAM;
+  if (!slam) return;
+  const windup = slam.phase === 'windup';
+  ctx.save();
+  ctx.strokeStyle = '#ffd27a';
+  if (windup) {
+    ellipse(slam.x, slam.y, rules.reach, rules.reach, '#ffb05012');
+    const r = rules.reach * clamp(1 - slam.t / rules.windup, 0, 1);
+    ellipse(slam.x, slam.y, r, r, '#ffb05026');
+    ctx.setLineDash([10, 8]);
+  }
+  ctx.lineWidth = windup ? 2 : rules.thickness * 2;
+  ctx.globalAlpha = windup ? 1 : .85;
+  ctx.beginPath();
+  ctx.arc(slam.x, slam.y, windup ? rules.reach : slam.r, 0, Math.PI * 2);
+  ctx.stroke();
   ctx.restore();
 }
 function drawJumpCharge() {

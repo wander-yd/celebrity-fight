@@ -315,6 +315,7 @@
       this.practiceHunterAttackQueued = false;
       this.practiceResetTimer = 0;
       this.duel = null;
+      this.bossSlam = null;
       this.player = ActorState.player(PLAYER_ABILITIES, { x: 80, y: 336 });
       this.offer = [];
       this.events = [];
@@ -858,7 +859,8 @@
       this.practiceHunterRespawn = 0;
       this.practiceHunterAttackQueued = false;
       this.practiceResetTimer = 0;
-      this.practiceCooldowns = { volley: 0, strike: 0 };
+      this.practiceCooldowns = { volley: 0, strike: 0, slam: 0 };
+      this.bossSlam = null;
       this.createBoss();
       this.boss.x = ARENA.centerX + 135;
       this.boss.y = ARENA.centerY;
@@ -870,17 +872,42 @@
       this.say('BOSS PRACTICE / MOVE · VOLLEY · MISSILE STRIKE', 4);
       return true;
     }
+    bossCanAct() {
+      return this.mode === 'bossPractice' && !!this.boss && !this.boss.dead && this.bossSlam?.phase !== 'windup' &&
+        !(this.duel && (this.duel.countdown > 0 || this.duel.winner));
+    }
+    // Close-range answer to melee. The Hunter jumps the ring, or stomps the Boss
+    // during the windup to cancel it.
+    practiceBossSlam() {
+      if (!this.bossCanAct() || this.boss.stun > 0 || this.practiceCooldowns.slam > 0) return false;
+      this.bossSlam = { phase: 'windup', x: this.boss.x, y: this.boss.y, t: VoidBossSkills.SLAM.windup, r: 0, hit: false };
+      this.practiceCooldowns.slam = VoidBossSkills.SLAM.cooldown;
+      return true;
+    }
     practiceBossVolley() {
-      if (this.mode !== 'bossPractice' || !this.boss || this.boss.dead || this.practiceCooldowns.volley > 0) return false;
+      if (!this.bossCanAct() || this.practiceCooldowns.volley > 0) return false;
       VoidBossSkills.practiceVolley(this, this.boss);
       this.practiceCooldowns.volley = 1.5;
       return true;
     }
     practiceBossStrike() {
-      if (this.mode !== 'bossPractice' || !this.boss || this.boss.dead || this.duel && (this.duel.countdown > 0 || this.duel.winner) || this.practiceCooldowns.strike > 0) return false;
+      if (!this.bossCanAct() || this.practiceCooldowns.strike > 0) return false;
       VoidBossSkills.practiceStrike(this, this.boss, this.player);
       this.practiceCooldowns.strike = 3.8;
       return true;
+    }
+    // Movement and jump only. The host runs this for the online Hunter, and the
+    // Hunter's own device repeats it to show input at once. Returns true on landing.
+    moveOnlineHunter(dt, input) {
+      const hunter = this.player, wasJump = hunter.jump > 0;
+      hunter.jumpCd = Math.max(0, hunter.jumpCd - dt);
+      hunter.jump = Math.max(0, hunter.jump - dt);
+      if (input.jumpPressed) this.jump();
+      const mx = input.mx || 0, my = input.my || 0, n = Math.max(1, Math.hypot(mx, my)),
+        speed = hunter.speed * (hunter.jump > 0 ? PLAYER_ABILITIES.jump.speedMultiplier : 1);
+      moveBody(this.room, hunter, mx / n * speed * dt, my / n * speed * dt);
+      if (Number.isFinite(input.aimAngle)) hunter.face = input.aimAngle;
+      return wasJump && hunter.jump === 0;
     }
     updatePracticeHunter(dt, input = null) {
       const hunter = this.player,
@@ -901,15 +928,7 @@
       }
       if (input) {
         // Same movement, jump and landing rules as the single-player Hunter.
-        hunter.jumpCd = Math.max(0, hunter.jumpCd - dt);
-        const wasJump = hunter.jump > 0;
-        hunter.jump = Math.max(0, hunter.jump - dt);
-        if (input.jumpPressed) this.jump();
-        const mx = input.mx || 0, my = input.my || 0, n = Math.max(1, Math.hypot(mx, my)),
-          speed = hunter.speed * (hunter.jump > 0 ? PLAYER_ABILITIES.jump.speedMultiplier : 1);
-        moveBody(this.room, hunter, mx / n * speed * dt, my / n * speed * dt);
-        if (wasJump && hunter.jump === 0) this.land();
-        if (Number.isFinite(input.aimAngle)) hunter.face = input.aimAngle;
+        if (this.moveOnlineHunter(dt, input)) this.land();
         if (input.attackPressed) this.practiceHunterAttackQueued = true;
         if ((input.attack || this.practiceHunterAttackQueued) && hunter.attackCd <= 0) {
           this.beginSwing(hunter, this.aimFor({ aimAngle: hunter.face }));
@@ -918,6 +937,12 @@
         }
         return;
       }
+      // The training Hunter jumps only to clear a shockwave.
+      const airborne = hunter.jump > 0, wave = this.bossSlam;
+      hunter.jumpCd = Math.max(0, hunter.jumpCd - dt);
+      hunter.jump = Math.max(0, hunter.jump - dt);
+      if (airborne && hunter.jump === 0) this.land();
+      if (wave?.phase === 'wave' && !wave.hit && dist(wave, hunter) > wave.r && dist(wave, hunter) - wave.r < 60) this.jump();
       let dx = 0, dy = 0;
       const danger = this.room.hazards.filter(h => !h.done && h.t < 1.2 && dist(h, hunter) < h.r + 115)
         .sort((a, b) => dist(a, hunter) - dist(b, hunter))[0];
@@ -960,6 +985,7 @@
       this.time += dt;
       this.practiceCooldowns.volley = Math.max(0, this.practiceCooldowns.volley - dt);
       this.practiceCooldowns.strike = Math.max(0, this.practiceCooldowns.strike - dt);
+      this.practiceCooldowns.slam = Math.max(0, this.practiceCooldowns.slam - dt);
       const boss = this.boss;
       if (boss.dead) {
         if (this.practiceResetTimer <= 0) this.practiceResetTimer = 1.1;
@@ -984,13 +1010,14 @@
         boss.stun = Math.max(0, boss.stun - dt);
         boss.staggerCd = Math.max(0, boss.staggerCd - dt);
         boss.face = Math.atan2(this.player.y - boss.y, this.player.x - boss.x);
-        if (boss.stun <= 0) {
+        if (boss.stun <= 0 && this.bossSlam?.phase !== 'windup') {
           const mx = input.mx || 0, my = input.my || 0, n = Math.max(1, Math.hypot(mx, my));
           moveBody(this.room, boss, mx / n * boss.speed * dt, my / n * boss.speed * dt);
           if (input.attack && this.practiceCooldowns.volley <= 0) this.practiceBossVolley();
         }
       }
       this.updatePracticeHunter(dt, hunterInput);
+      VoidBossSkills.tickSlam(this, dt, dist);
       this.updateMelee(dt, hunterInput ? this.aimFor({ aimAngle: this.player.face }) : { x: this.boss.x, y: this.boss.y });
       this.updateProjectiles(dt);
       this.updateHazards(dt);

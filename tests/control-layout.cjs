@@ -212,6 +212,9 @@ test('dual buttons never overlap across defaults, extreme edits and narrow safe 
   for (const [w, height] of [[320, 568], [390, 844], [844, 390], [1024, 768], [280, 240]]) {
     for (const x of [.55, .95]) for (const y of [.35, .88]) {
       const placed = JSON.parse(h.run(`JSON.stringify(VoidTouchLayout.layout({x:${x},y:${y},size:112,attack:{x:${x},y:${y},size:112}},${w},${height},{left:20,top:16,width:${w - 40},height:${height - 32}}))`));
+      const slam = JSON.parse(h.run(`JSON.stringify(VoidTouchLayout.third(${JSON.stringify(placed)},${w},${height},{left:20,top:16,width:${w - 40},height:${height - 32}}))`));
+      for (const p of [placed.jump, placed.attack]) assert.ok(Math.hypot(p.x - slam.x, p.y - slam.y) >= (p.size + slam.size) / 2 + 9.9, 'Slam stays clear of the other buttons');
+      if (w >= 320) assert.ok(slam.size >= 44, `Slam stays tappable at ${w}x${height}: ${slam.size}`);
       for (const p of Object.values(placed)) {
         assert.ok(p.x - p.size / 2 >= 20 && p.x + p.size / 2 <= w - 20);
         assert.ok(p.y - p.size / 2 >= 16 && p.y + p.size / 2 <= height - 16);

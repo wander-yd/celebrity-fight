@@ -102,7 +102,7 @@ const VoidArt = (() => {
   }
 
   // --- Presentation motion --------------------------------------------------
-  let room = null, clock = 0, actors = new Map(), bits = [], trauma = 0, blasts = new Set(), casts = [0, 0];
+  let room = null, clock = 0, actors = new Map(), bits = [], trauma = 0, blasts = new Set(), casts = [0, 0], slammed = false;
   function reset(game) {
     room = game.room;
     clock = game.time;
@@ -195,6 +195,13 @@ const VoidArt = (() => {
       if (b.cd > m.cd + .2 || volley > casts[0] + .2) m.thrown = .22;
       if (strike > casts[1] + .2) m.raised = .4;
       casts = [volley, strike];
+      const slam = game.bossSlam;
+      if (slam?.phase === 'windup') m.raised = .1;
+      if (slam?.phase === 'wave' && !slammed) {
+        dust(slam.x, slam.y + 14, 12, 120);
+        trauma = Math.max(trauma, .5);
+      }
+      slammed = slam?.phase === 'wave';
       m.flash = b.flash;
       m.cd = b.cd;
     }
@@ -395,6 +402,19 @@ const VoidArt = (() => {
     ring('#ffc08a', x, y, radius * k, 1);
     box(INK, x - 2, y - 8, 5, 16); box('#ffe38a', x - 1, y - 7, 3, 9); box('#ffe38a', x - 1, y + 4, 3, 3);
   }
+  // Boss shockwave: the dashed ring is its exact reach, the thick ring is the wave to jump.
+  function shockwave(s) {
+    const rules = VoidBossSkills.SLAM, x = X(s.x), y = Y(s.y), reach = rules.reach / cell;
+    if (s.phase === 'windup') {
+      const k = clamp(1 - s.t / rules.windup, 0, 1), fill = Math.round(reach * k);
+      oval('#ffb05018', x, y, Math.round(reach), Math.round(reach));
+      oval('#ffb05030', x, y, fill, fill);
+      ring('#ffd27a', x, y, reach, 2, 6);
+      return;
+    }
+    const wide = Math.round(rules.thickness * 2 / cell);
+    for (let i = 0; i < wide; i += 2) ring(i < 2 ? '#8a4b2a' : i > wide - 3 ? '#fff6d8' : '#ffd15c', x, y, s.r / cell - wide / 2 + i, 2);
+  }
   function missile(h) {
     if (!h.done && h.t < .42) stamp('missile', missileArt, X(h.x), Y(h.y - h.t * 900));
   }
@@ -422,6 +442,7 @@ const VoidArt = (() => {
     if (game.chapter === 2) belts();
     for (const z of room.fields) field(z);
     for (const h of room.hazards) warning(h);
+    if (game.bossSlam) shockwave(game.bossSlam);
     if (room.pickup && !room.pickup.used) {
       const kit = room.pickup;
       shadow(X(kit.x), Y(kit.y + 12), 10);
