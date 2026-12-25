@@ -3,7 +3,7 @@ const assert = require('node:assert/strict');
 const { harness } = require('./harness.cjs');
 let passed = 0;
 function fresh() {
-  const h = harness(); h.click('start'); h.click('skip');
+  const h = harness(); h.click('start');
   h.run("game.spawnTimer=999;game.player.x=364;game.player.y=364;game.player.inv=999;var east={x:500,y:364},north={x:364,y:200},west={x:200,y:364};var victim=game.spawnMob('turret',game.room,{x:364,y:294});victim.hp=100;victim.stun=999");
   return h;
 }

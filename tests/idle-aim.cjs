@@ -4,7 +4,7 @@ const { harness } = require('./harness.cjs');
 let passed = 0;
 const finger = (id, x = 100, y = 200) => ({ pointerType:'touch', pointerId:id, clientX:x, clientY:y, preventDefault(){} });
 function fresh(tutorial = false) {
-  const h = harness(); h.click('start'); h.click(tutorial ? 'practice' : 'skip'); h.frame(0);
+  const h = harness(); h.click('tutorial'); h.click(tutorial ? 'practice' : 'skip'); h.frame(0);
   h.run("setInputMode('touch');game.random=()=>.5;game.spawnTimer=999;game.player.inv=999;game.player.face=0;game.room.mobs=[];var enemy=game.spawnMob('turret',game.room,{x:game.player.x,y:game.player.y-150});enemy.stun=999;enemy.hp=100");
   return h;
 }

@@ -3,10 +3,22 @@
 // Human-maintained release history. Dates use Asia/Kuala_Lumpur.
 // Current publication resolves by projectId + version; exact historical IDs are filled next release.
 const VoidReleases = Object.freeze({
-  "currentVersion": 48,
-  "displayVersion": "0.4.0",
+  "currentVersion": 49,
+  "displayVersion": "0.5.0",
   "projectId": "appgprj_6ad740f9f07081918e87fce2aa1f3a9f",
   "entries": [
+    {
+      "version": 49,
+      "displayVersion": "0.5.0",
+      "date": "2026-12-25",
+      "type": "Multiplayer",
+      "title": "Online one-on-one match",
+      "changes": [
+        "The main menu has Tutorial, Single Player and Multiplayer. Host a room as the Boss or join as the Hunter with a 5-character code.",
+        "The online Hunter can jump, stomp and aim, and phone movement now works. While jumping, a shadow marks where you land."
+      ],
+      "verification": "Automated regressions passed. Two emulated devices finished a full match over a local connection. Real devices on separate networks still need a playtest."
+    },
     {
       "version": 48,
       "displayVersion": "0.4.0",
@@ -360,6 +372,5 @@ const VoidReleases = Object.freeze({
       "savedVersionId": "appgprj_6ad740f9f07081918e87fce2aa1f3a9f~appgver_a4d947b363b4819182a0bf2261a32efb",
       "commitSha": "a27a9bf599f4b9401eeb0e5b0467a135e8d2258b"
     }
-  ],
-  "displayVersion": "0.4.0"
+  ]
 });

@@ -1292,36 +1292,41 @@ body main { padding:0; }
 }
 .network-status {
   position:absolute;
-  z-index:5;
-  top:max(66px, calc(env(safe-area-inset-top) + 58px));
-  left:50%;
-  transform:translateX(-50%);
-  width:min(94%, 560px);
+  z-index:4;
+  top:max(10px, env(safe-area-inset-top));
+  right:max(10px, env(safe-area-inset-right));
   display:flex;
   align-items:center;
-  justify-content:center;
-  gap:8px;
-  flex-wrap:wrap;
-  padding:8px 10px;
-  border:1px solid #d9fb7655;
-  border-radius:8px;
-  background:#151d26eF;
-  color:#e9efdF;
+  gap:10px;
   font-size:12px;
-  text-align:center;
+  color:#e9efdf;
+  text-shadow:0 1px 3px #000;
 }
-.network-status #network-room-code {
+.network-status[hidden] { display:none; }
+.network-status button { padding:12px 14px; font-size:12px; }
+.menu-list { display:flex; flex-direction:column; gap:12px; width:min(100%, 260px); margin-top:18px; }
+.menu-list .primary { margin-top:0; }
+.menu-list .small, .menu-single { flex:none; font-size:12px; min-height:44px; }
+.menu-single { width:min(100%, 260px); margin-top:12px; }
+.overlay .menu-notice { margin:12px 0 0; color:#ffc49b; }
+.menu-notice:empty { display:none; }
+.join-form { display:flex; flex-direction:column; gap:10px; width:min(100%, 260px); }
+.join-form label { font-size:13px; color:#c5c3d0; }
+.room-code {
+  width:min(100%, 260px);
+  padding:12px 0 12px .25em;
+  border:1px solid #d9fb7680;
+  border-radius:6px;
+  background:#101a12;
   color:var(--lime);
-  font:12px monospace;
+  font:bold 34px/1.1 monospace;
+  letter-spacing:.25em;
+  text-align:center;
+  text-transform:uppercase;
   user-select:all;
-  overflow-wrap:anywhere;
+  -webkit-user-select:all;
 }
-.network-status button { padding:6px 9px; font-size:10px; }
-.network-join-label { display:block; margin:16px 0 6px; font-size:12px; color:#c0cbb8; }
-.network-join-row { display:flex; gap:8px; }
-.network-join-row input { min-width:0; flex:1; }
-.network-join-row button { white-space:nowrap; }
-.network-feedback { min-height:18px; margin:8px 0 0; font-size:12px; color:var(--lime); }
+.room-code::placeholder { color:#d9fb7633; }
 .boss-panel {
   position:absolute;
   left:max(12px, env(safe-area-inset-left));

@@ -15,7 +15,6 @@ function test(name, fn) {
 function start(options) {
   const h = harness(undefined, options);
   h.click('start');
-  h.click('skip');
   return h;
 }
 test('Arena fits width and height across phone portrait/landscape, tablet and laptop', () => {
@@ -37,7 +36,7 @@ test('opening uses the fitted arena; resize and pause preserve the run without v
   assert.equal(parseFloat(h.el('game-stage').style.width), 390);
   for (const id of ['play-mode', 'overlay-view']) assert.equal(h.el(id), null);
   assert.equal(h.run('typeof setPlayMode'), 'undefined');
-  h.click('start');
+  h.click('tutorial');
   assert.equal(h.el('overlay-view'), null);
   h.click('skip');
   const snapshot = h.run('JSON.stringify({time:game.time,player:game.player,room:game.room})');
@@ -123,11 +122,11 @@ test('camera projection maps mouse input and refreshes stationary aim during cam
 });
 test('tutorial instructions remain readable and the safe lesson still completes', () => {
   const h = harness();
-  assert.equal(h.el('start').getAttribute('aria-label'), 'Start game');
-  assert.ok(!h.el('start').children.some(c => c.tagName === 'svg'));
-  assert.ok(h.el('overlay').innerHTML.includes('>START</button>'));
+  const menu = h.el('overlay').innerHTML;
+  assert.ok(menu.indexOf('>TUTORIAL</button>') < menu.indexOf('>SINGLE PLAYER</button>'));
+  assert.ok(menu.indexOf('>SINGLE PLAYER</button>') < menu.indexOf('>MULTIPLAYER</button>'));
   assert.ok(!h.el('overlay').innerHTML.includes('Biden →'));
-  h.click('start');
+  h.click('tutorial');
   assert.ok(h.el('overlay').innerHTML.includes('Jump near the shield → land → swing.'));
   assert.ok(!h.el('overlay').innerHTML.includes('damage protection'));
   h.click('practice');
@@ -167,7 +166,6 @@ test('Codex remains reachable and password locked from menus and paused Play mod
   h.click('debug-close');
   assert.equal(h.run('game.mode'), 'menu');
   h.click('start');
-  h.click('skip');
   h.click('pause');
   h.click('menu-codex');
   h.click('debug-close');
@@ -246,7 +244,7 @@ test('reward phase always draws the player and full hearts can reach the kit and
 test('shield-break labels are absent in combat and tutorial; shield recovery and Jump feedback remain', () => {
   for (const tutorial of [false, true]) {
     const h = harness();
-    h.click('start');
+    h.click('tutorial');
     h.click(tutorial ? 'practice' : 'skip');
     h.run(`var guard=${tutorial ? 'game.room.mobs[0]' : "game.spawnMob('shield',game.room,{x:300,y:300})"};guard.broken=2.3;guard.stun=1;`);
     h.drawCalls.length = 0;

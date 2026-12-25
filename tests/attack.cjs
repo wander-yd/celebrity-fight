@@ -5,7 +5,7 @@ let passed = 0;
 const event = (id = 2, x = 320, y = 650) => ({ pointerType: 'touch', pointerId: id, clientX: x, clientY: y, preventDefault() {} });
 function start(width = 390, height = 844) {
   const h = harness(undefined, { width, height, coarse: true, rects: { game: { left: 0, top: 0, width, height } } });
-  h.click('start'); h.click('skip'); h.frame(0);
+  h.click('start'); h.frame(0);
   h.run('game.spawnTimer=999;game.player.inv=999');
   return h;
 }

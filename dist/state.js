@@ -33,7 +33,9 @@ const game = new Arena(),
     y: 330,
     down: false
   };
-let lastMode = '',
+let lastView = '',
+  menuPage = 'main',
+  menuNotice = '',
   inputMode = 'keyboard',
   touchPointerId = null,
   jumpPointerId = null,
