@@ -138,27 +138,41 @@
     accent: '#ffd15c',
     hp: 255
   }];
+  // `counts` is the number of enemies in each of a level's three waves and `packs` how
+  // many arrive together. `bossHealth` multiplies the Boss's health, because the player
+  // reaches later Bosses with many more upgrades. Matches and Boss Practice skip it.
   const WAVES = [{
-    count: 15,
+    counts: [6, 8, 10],
+    packs: [1, 1, 1],
+    bossHealth: 1,
     interval: 1.15 - .12,
     roster: ['chaser', 'shooter', 'charger', 'shield']
   }, {
-    count: 21,
+    counts: [8, 11, 14],
+    packs: [1, 1, 2],
+    bossHealth: 1.5,
     interval: 1.15 - .24,
     roster: ['charger', 'turret', 'shield', 'shooter', 'splitter', 'chaser']
   }, {
-    count: 24,
+    counts: [12, 18, 24],
+    packs: [2, 2, 3],
+    bossHealth: 2.4,
     interval: 1.15 - .36,
     roster: ['shooter', 'turret', 'charger', 'splitter', 'shield', 'chaser']
   }, {
-    count: 26,
+    counts: [22, 30, 38],
+    packs: [3, 3, 4],
+    bossHealth: 4,
     interval: 1.15 - .48,
     roster: ['shield', 'chaser', 'shooter', 'charger', 'turret', 'splitter']
   }, {
-    count: 28,
+    counts: [32, 42, 54],
+    packs: [4, 5, 6],
+    bossHealth: 5.5,
     interval: 1.15 - .6,
     roster: ['chaser', 'shooter', 'shield', 'splitter', 'charger', 'turret', 'shooter', 'shield']
   }];
+  const campaignHealth = chapter => Math.round(THEMES[chapter - 1].hp * WAVES[chapter - 1].bossHealth);
   const TYPES = {
     chaser: {
       hp: 3,
@@ -248,7 +262,7 @@
     get desc() {
       return `Landing marks enemies hit for ${PLAYER_ABILITIES.items.markDuration} seconds. Marked deaths release shards, including landing kills. Shard kills never trigger more shards.`;
     }
-  }];
+  }, ...VoidUpgrades.EXTRA];
   const PAIRS = {
     pull: {
       settle: 'Group enemies, swing, then collect the settlement.',
@@ -309,6 +323,10 @@
     }
     has(id) {
       return this.items.includes(id);
+    }
+    // Copies of a campaign upgrade in this build: 0, 1 or 2.
+    level(id) {
+      return VoidUpgrades.level(this.items, id);
     }
     get room() {
       return this.arena;
@@ -373,6 +391,8 @@
       this.score = 0;
       this.time = 0;
       this.items = [];
+      this.kills = 0;
+      this.landings = 0;
       this.debugInvincible = false;
       this.practiceCooldowns = null;
       this.practiceHunterRespawn = 0;
@@ -385,6 +405,8 @@
       this.bossSlam = null;
       this.player = ActorState.player(PLAYER_ABILITIES, { x: 80, y: 336 });
       this.offer = [];
+      this.offerWhy = [];
+      this.offerKind = 'wave';
       this.events = [];
       this.setupChapter();
     }
@@ -411,9 +433,8 @@
       this.landingContacts = new Map();
       this.arena = this.makeArena();
       this.boss = null;
-      this.waveTotal = WAVES[this.chapter - 1].count;
-      this.spawned = 0;
-      this.spawnTimer = 1;
+      this.pardoned = false;
+      this.beginWave(1);
       const p = nearestFree(this.room, ARENA.centerX, ARENA.centerY + 55, this.player.r);
       Object.assign(this.player, p);
       this.player.jump = 0;
@@ -422,6 +443,15 @@
       this.player.attackCd = 0;
       this.player.inv = PLAYER_ABILITIES.health.spawnProtection;
       this.say(`ARENA ${this.chapter} / ${this.theme.name}`, 3);
+    }
+    // The arena, the player and the build stay as they are between waves.
+    beginWave(wave) {
+      this.wave = wave;
+      this.waveTotal = WAVES[this.chapter - 1].counts[wave - 1];
+      this.spawned = 0;
+      this.spawnTimer = 1;
+      this.waveBreak = null;
+      if (wave > 1) this.say(`WAVE ${wave} / ${VoidUpgrades.RULES.waves}`, 2);
     }
     spawnMob(type, room = this.room, position) {
       const cfg = TYPES[type];
@@ -439,6 +469,10 @@
       const e = ActorState.mob(cfg, point, this.uid++, (min, max) => this.rand(min, max), type);
       room.mobs.push(e);
       return e;
+    }
+    createCampaignBoss() {
+      this.createBoss();
+      this.boss.hp = this.boss.maxhp = campaignHealth(this.chapter);
     }
     createBoss() {
       this.boss = ActorState.boss(this.theme, { x: ARENA.centerX, y: ARENA.top + 110 }, this.uid++);
@@ -462,7 +496,7 @@
       for (const key of ['bullets', 'shots', 'hazards', 'puddles', 'fields', 'clones', 'melee', 'swings']) this.room[key] = [];
       this.player.jump = 0;
       this.mode = 'reward';
-      this.say('ARENA CLEAR / WALK INTO THE HEALTH KIT', 4);
+      this.say('ARENA CLEAR / TAKE THE GOLDEN CASE', 4);
     }
     collectSupply() {
       if (this.mode !== 'reward') return false;
@@ -471,12 +505,12 @@
         heal: PLAYER_ABILITIES.health.supplyHeal,
         onCollect: () => {
           this.mode = 'upgrade';
-          this.makeOffer();
+          this.makeSuperOffer();
         }
       });
     }
     prompt() {
-      return this.mode === 'reward' ? `Walk into the health kit: +${PLAYER_ABILITIES.health.supplyHeal} hearts, then choose an upgrade.` : '';
+      return this.mode === 'reward' ? `Walk into the golden case: +${PLAYER_ABILITIES.health.supplyHeal} hearts and a super upgrade.` : '';
     }
     updateReward(dt, input) {
       this.time += dt;
@@ -491,22 +525,75 @@
     }
     jump() {
       if (!['play', 'tutorial', 'bossPractice'].includes(this.mode) || this.player.jumpCd > 0) return false;
-      if (this.mode === 'play' && this.has('clone')) this.room.clones.push({
-        x: this.player.x,
-        y: this.player.y,
-        r: PLAYER_ABILITIES.movement.radius,
-        life: PLAYER_ABILITIES.items.cloneDuration,
-        t: 0,
-        face: this.player.face
-      });
+      if (this.mode === 'play' && this.has('clone')) this.leaveClone();
       this.player.jumpOrigin = {
         x: this.player.x,
         y: this.player.y
       };
       this.player.jump = PLAYER_ABILITIES.jump.duration;
-      this.player.jumpCd = PLAYER_ABILITIES.jump.cooldown;
+      this.player.jumpCd = PLAYER_ABILITIES.jump.cooldown * (this.has('term') ? VoidUpgrades.RULES.termCooldown : 1);
       this.events.push('jump');
       return true;
+    }
+    leaveClone(extra = {}) {
+      this.room.clones.push({
+        x: this.player.x,
+        y: this.player.y,
+        r: PLAYER_ABILITIES.movement.radius,
+        life: PLAYER_ABILITIES.items.cloneDuration,
+        t: 0,
+        face: this.player.face,
+        ...extra
+      });
+    }
+    clearShots(x, y, reach) {
+      this.room.bullets = this.room.bullets.filter(b => dist(b, { x, y }) > reach);
+    }
+    // Backlash: a lost heart costs everyone nearby.
+    retaliate(p) {
+      const { backlashRadius: reach, backlashDamage } = VoidUpgrades.RULES;
+      this.clearShots(p.x, p.y, reach);
+      this.effect(p.x, p.y, reach, '#ffb17e');
+      for (const e of this.targets()) if (dist(e, p) < reach + e.r) this.damage(e, backlashDamage, 'super');
+    }
+    // Presidential Pardon: one more chance in each level.
+    pardon(p) {
+      const more = this.level('pardon') > 1, { pardonHearts, pardonHeartsMore } = VoidUpgrades.RULES;
+      this.pardoned = true;
+      p.hp = Math.min(p.maxhp, more ? pardonHeartsMore : pardonHearts);
+      p.inv = 2;
+      if (more) this.room.bullets = [];
+      this.label(p.x, p.y - 50, 'PARDONED', '#ffd15c');
+    }
+    // Every fifth landing with Nuclear Option.
+    launchNuke(p) {
+      this.room.bullets = [];
+      this.effect(p.x, p.y, ARENA.size, '#fff0a5');
+      this.effect(p.x, p.y, ARENA.size / 2, '#ff8a5c');
+      for (const e of this.targets()) this.damage(e, VoidUpgrades.RULES.nukeDamage, 'super');
+      this.label(p.x, p.y - 60, 'NUCLEAR OPTION', '#ffd15c');
+    }
+    // Veto: the swing also hits shots, and the second copy returns them.
+    vetoShots(p) {
+      const { vetoReach, vetoDamage, vetoSpeed } = VoidUpgrades.RULES, back = this.level('veto') > 1, around = this.has('landslide');
+      this.room.bullets = this.room.bullets.filter(b => {
+        const angle = Math.atan2(b.y - p.y, b.x - p.x);
+        if (dist(b, p) > vetoReach + b.r || !around && Math.abs(angleDiff(angle, p.face)) > PLAYER_ABILITIES.melee.arc / 2) return true;
+        if (back) this.room.shots.push({
+          x: b.x, y: b.y, vx: Math.cos(angle) * vetoSpeed, vy: Math.sin(angle) * vetoSpeed,
+          r: 6, life: 1.2, damage: vetoDamage, kind: 'veto', bounce: 0, pierce: 1, visited: []
+        });
+        return false;
+      });
+    }
+    // Campaign Donors: splitter halves do not count.
+    countKill(e) {
+      if (!this.has('donor') || e.type === 'mini') return;
+      const { donorEvery, donorEveryMore } = VoidUpgrades.RULES, p = this.player;
+      if (++this.kills < (this.level('donor') > 1 ? donorEveryMore : donorEvery) || p.hp >= p.maxhp) return;
+      this.kills = 0;
+      p.hp++;
+      this.label(p.x, p.y - 50, '+1 HEART', '#ff9db4');
     }
     hurt(hunter = this.player) {
       if (this.debugInvincible || !['play', 'bossPractice'].includes(this.mode) || hunter.inv > 0 || hunter.jump > 0) return;
@@ -514,6 +601,8 @@
       hunter.inv = PLAYER_ABILITIES.health.hurtProtection;
       this.effect(hunter.x, hunter.y, 40, '#ff876f');
       this.events.push('hurt');
+      if (this.has('backlash')) this.retaliate(hunter);
+      if (hunter.hp <= 0 && this.has('pardon') && !this.pardoned) this.pardon(hunter);
       if (hunter.hp <= 0 && this.duel && !hunter.pardoned && this.owns(hunter, 'pardon')) {
         Object.assign(hunter, { hp: 2, pardoned: true, inv: 2 });
         this.label(hunter.x, hunter.y - 50, 'PARDONED', '#ffd15c');
@@ -536,6 +625,7 @@
       if (e.type === 'boss') {
         if (e.grace > 0) return;
         if (this.duel && e.mark > 0) n *= MATCH.markBonus;
+        else if (e.mark > 0 && this.level('chain') > 1) n *= VoidUpgrades.RULES.markBonus;
         e.hp -= n;
         e.flash = .12;
         const phase = e.hp < e.maxhp * .35 ? 2 : e.hp < e.maxhp * .68 ? 1 : 0;
@@ -566,6 +656,7 @@
         if (source === 'landing') n = Math.min(n, Math.max(0, e.hp - 1));else if (e.broken <= 0) return;
       }
       if (this.duel && this.hunters().some(h => this.owns(h, 'sweep'))) n *= 2;
+      if (e.mark > 0 && this.level('chain') > 1) n *= VoidUpgrades.RULES.markBonus;
       e.hp -= n;
       e.flash = .1;
       if (this.mode === 'tutorial' && e.training && e.broken > 0 && source === 'melee') {
@@ -585,10 +676,13 @@
     land() {
       const p = this.player,
         a = PLAYER_ABILITIES,
-        has = id => this.mode === 'play' ? this.has(id) : this.owns(p, id);
+        up = VoidUpgrades.RULES,
+        has = id => this.mode === 'play' ? this.has(id) : this.owns(p, id),
+        second = id => this.level(id) > 1,
+        radius = this.has('tower') ? up.towerRadius : a.landing.radius;
       p.inv = Math.max(p.inv, a.landing.protection);
       if (this.mode === 'play' || this.duel) {
-        for (const [item, kind, r, duration] of [['pull', 'pull', a.items.pullRadius, a.items.pullDuration], ['settle', 'settle', a.items.settleRadius, a.items.settleDuration], ['landing', 'slow', a.landingZone.radius, a.landingZone.duration]]) if (has(item)) this.zones().push({
+        for (const [item, kind, r, duration] of [['pull', 'pull', second('pull') ? up.pullRadius : a.items.pullRadius, a.items.pullDuration], ['settle', 'settle', second('settle') ? up.settleRadius : a.items.settleRadius, a.items.settleDuration], ['landing', 'slow', a.landingZone.radius, a.landingZone.duration]]) if (has(item)) this.zones().push({
           id: this.uid++,
           kind,
           x: p.x,
@@ -596,12 +690,14 @@
           r,
           life: duration,
           max: duration,
-          hits: {}
+          hits: {},
+          ...second(item) ? { second: true } : {}
         });
       }
-      this.effect(p.x, p.y, a.landing.radius);
+      if (second('clone')) this.leaveClone();
+      this.effect(p.x, p.y, radius);
       let hit = false;
-      for (const e of this.targets()) if (dist(e, p) < a.landing.radius + e.r) {
+      for (const e of this.targets()) if (dist(e, p) < radius + e.r) {
         hit = true;
         if (['play', 'bossPractice'].includes(this.mode) && has('chain')) e.mark = this.duel ? MATCH.markDuration : a.items.markDuration;
         if (e.type === 'boss') {
@@ -613,7 +709,7 @@
           e.stun = a.landing.stun;
           e.broken = a.landing.shieldBreak;
         }
-        this.damage(e, a.landing.damage, 'landing');
+        this.damage(e, this.has('tower') ? up.towerDamage : a.landing.damage, 'landing');
         // Only bodies overlapping this impact get an exit window. Never refresh
         // an existing window just because another landing happens nearby.
         if (e.hp > 0 && dist(e, p) < p.r + e.r && !this.landingContacts.has(e.id)) {
@@ -623,6 +719,8 @@
       }
       if (!hit) this.label(p.x, p.y - 35, 'LANDING PULSE');
       if (this.duel && has('rush')) this.rush(p, MATCH.rushTime);
+      if (this.has('rush')) this.rush(p, second('rush') ? up.rushTimeMore : up.rushTime);
+      if (this.has('nuke') && ++this.landings % up.nukeEvery === 0) this.launchNuke(p);
       if (p.who) this.specialLanding(p, VoidCast.find(p.who).hunter.landing);
       p.jumpOrigin = null;
       return hit;
@@ -663,7 +761,7 @@
         life: .65,
         damage: 2,
         kind,
-        bounce: 0,
+        bounce: this.level('bounce') > 1 && visited.length < 2 ? 1 : 0,
         pierce: 1,
         visited: [...visited]
       });
@@ -794,18 +892,26 @@
     }
     settle(z) {
       if (z.kind !== 'settle') return;
-      const a = PLAYER_ABILITIES.items;
+      const a = PLAYER_ABILITIES.items, power = z.second ? VoidUpgrades.RULES.settlePower : 1;
       this.effect(z.x, z.y, z.r, '#ffe094');
       for (const e of this.targets()) if (dist(z, e) < z.r + e.r) {
-        this.damage(e, a.settleBase + Math.min(a.settleBonusCap, (z.hits[e.id] || 0) * a.settlePerHit), 'settlement');
+        this.damage(e, power * (a.settleBase + Math.min(a.settleBonusCap, (z.hits[e.id] || 0) * a.settlePerHit)), 'settlement');
         this.label(e.x, e.y - 35, 'SETTLED', '#ffdf85');
       }
     }
     updateFields(dt) {
       for (const z of this.zones()) z.life -= dt;
+      for (const z of this.zones()) if (z.kind === 'slow' && z.second) this.burn(z, dt);
       const expired = this.zones().filter(z => z.life <= 0);
       this.room.fields = this.zones().filter(z => z.life > 0);
       for (const z of expired) this.settle(z);
+    }
+    burn(z, dt) {
+      const { burnEvery, burnDamage } = VoidUpgrades.RULES;
+      z.burn = (z.burn ?? burnEvery) - dt;
+      if (z.burn > 0) return;
+      z.burn += burnEvery;
+      for (const e of this.targets()) if (dist(z, e) < z.r + e.r) this.damage(e, burnDamage, 'burn');
     }
     updateStatus(e, dt) {
       const zones = this.zones().filter(z => z.life > 0 && dist(z, e) < z.r + e.r),
@@ -817,7 +923,7 @@
         const d = dist(pull, e);
         if (d > 0) {
           const a = PLAYER_ABILITIES.items,
-            step = Math.min(d, (this.duel ? MATCH.pullSpeed : e.type === 'boss' ? a.bossPullSpeed : a.pullSpeed) * dt);
+            step = Math.min(d, (this.duel ? MATCH.pullSpeed : (e.type === 'boss' ? a.bossPullSpeed : a.pullSpeed) * (pull.second ? VoidUpgrades.RULES.pullForce : 1)) * dt);
           moveBody(this.room, e, (pull.x - e.x) / d * step, (pull.y - e.y) / d * step);
         }
       }
@@ -978,21 +1084,37 @@
       for (const e of dead) {
         this.landingContacts.delete(e.id);
         this.score += e.type === 'mini' ? 15 : 50;
+        this.countKill(e);
         this.effect(e.x, e.y, 25, e.color);
         if (this.has('chain') && e.mark > 0 && !e.noChain) this.fragments(e);
         if (e.type === 'splitter') for (const dx of [-18, 18]) this.spawnMob('mini', this.room, nearestFree(this.room, e.x + dx, e.y, 11));
       }
     }
     updateClones(dt, aim) {
+      if (this.has('detail') && !this.room.clones.some(c => c.guard)) this.leaveClone({ guard: true, life: Infinity });
       for (const c of this.room.clones) {
         c.life -= dt;
         c.t -= dt;
+        if (c.guard) {
+          this.updateGuard(c, dt);
+          continue;
+        }
         if (c.life > 0 && c.t <= 0) {
           this.beginSwing(c, typeof aim === 'function' ? aim(c) : aim, true);
           c.t = (VoidCast.find(c.who)?.hunter.attack || PLAYER_ABILITIES.melee).cycle;
         }
       }
       this.room.clones = this.room.clones.filter(c => c.life > 0);
+    }
+    // The Bodyguard keeps close and swings only when someone is in reach.
+    updateGuard(c, dt) {
+      const p = this.player, prey = this.targets().sort((a, b) => dist(a, c) - dist(b, c))[0];
+      if (dist(c, p) > 52) steer(this.room, c, p, Math.max(VoidUpgrades.RULES.guardSpeed, dist(c, p) * 2.2), dt);
+      if (!prey) return;
+      c.face = Math.atan2(prey.y - c.y, prey.x - c.x);
+      if (c.t > 0 || dist(c, prey) > PLAYER_ABILITIES.melee.range + prey.r) return;
+      this.beginSwing(c, prey, true);
+      c.t = PLAYER_ABILITIES.melee.cycle;
     }
     aimFor(input, origin = this.player) {
       if (Number.isFinite(input.aimAngle)) return {
@@ -1361,10 +1483,9 @@
       if (!this.boss && this.spawned < this.waveTotal) {
         this.spawnTimer -= dt;
         if (this.spawnTimer <= 0) {
-          const roster = WAVES[this.chapter - 1].roster;
-          this.spawnMob(roster[this.spawned % roster.length]);
-          this.spawned++;
-          this.spawnTimer = WAVES[this.chapter - 1].interval;
+          const { roster, packs, interval } = WAVES[this.chapter - 1];
+          for (let i = 0; i < packs[this.wave - 1] && this.spawned < this.waveTotal; i++) this.spawnMob(roster[this.spawned++ % roster.length]);
+          this.spawnTimer = interval;
         }
       }
       this.messageTime = Math.max(0, this.messageTime - dt);
@@ -1372,12 +1493,14 @@
       p.inv = Math.max(0, p.inv - dt);
       p.jumpCd = Math.max(0, p.jumpCd - dt);
       p.attackCd = Math.max(0, p.attackCd - dt);
+      if (p.rush > 0) p.rush = Math.max(0, p.rush - dt);
+      if (this.waveBreak > 0) this.waveBreak = Math.max(0, this.waveBreak - dt);
       const wasJump = p.jump > 0;
       p.jump = Math.max(0, p.jump - dt);
       let mx = input.mx || 0,
         my = input.my || 0;
       const n = Math.max(1, Math.hypot(mx, my));
-      let speed = p.speed * (p.jump > 0 ? PLAYER_ABILITIES.jump.speedMultiplier : 1);
+      let speed = p.speed * (p.rush > 0 ? VoidUpgrades.RULES.rushSpeed : 1) * (p.jump > 0 ? PLAYER_ABILITIES.jump.speedMultiplier : 1);
       if (p.jump <= 0 && this.room.puddles.some(pool => dist(pool, p) < pool.r)) speed *= .55;
       moveBody(this.room, p, mx / n * speed * dt, my / n * speed * dt);
       this.applyConveyor(p, dt);
@@ -1405,34 +1528,49 @@
     finishIfClear() {
       if (this.mode !== 'play') return;
       if (!this.boss && this.spawned >= this.waveTotal && this.remaining() === 0) {
-        this.createBoss();
+        // A short breath first, so the last swing is not taken for a choice.
+        if (this.waveBreak === null) {
+          this.waveBreak = VoidUpgrades.RULES.waveBreak;
+          this.room.bullets = [];
+          this.say(`WAVE ${this.wave} CLEAR`, 2);
+        } else if (this.waveBreak <= 0 && this.player.jump <= 0) {
+          this.mode = 'upgrade';
+          this.makeOffer();
+        }
         return;
       }
       if (this.boss?.dead && this.remaining() === 0) {
         if (this.chapter === THEMES.length) this.mode = 'win';else this.beginReward();
       }
     }
+    // After a wave. `offer` holds the upgrades and `offerWhy` the reason for each.
     makeOffer() {
-      let available = UPGRADES.filter(u => !this.has(u.id));
-      for (let i = available.length - 1; i > 0; i--) {
-        const j = Math.floor(this.rand(0, i + 1));
-        [available[i], available[j]] = [available[j], available[i]];
-      }
-      this.offer = available.slice(0, 3);
-      if (this.items.length && !this.offer.some(u => this.items.some(id => synergy(id, u.id)))) {
-        const partner = available.find(u => this.items.some(id => synergy(id, u.id)));
-        if (partner) this.offer[2] = partner;
-      }
-      return this.offer;
+      const picks = VoidUpgrades.offer(UPGRADES, this.items, synergy, () => this.random());
+      this.offerKind = 'wave';
+      this.offerWhy = picks.map(p => p.why);
+      return this.offer = picks.map(p => p.u);
     }
+    // After a Boss.
+    makeSuperOffer() {
+      this.offerKind = 'super';
+      this.offerWhy = [];
+      return this.offer = VoidUpgrades.superOffer(this.items, () => this.random());
+    }
+    // With nothing left to offer, the first choice simply goes on.
     takeOffer(i) {
       if (this.mode !== 'upgrade') return false;
-      const complete = this.offer.length === 0 && UPGRADES.every(item => this.has(item.id));
-      if (complete && i !== 0 || !complete && !this.offer[i]) return false;
-      if (!complete) this.items.push(this.offer[i].id);
-      this.chapter++;
-      this.setupChapter();
+      if (this.offer.length ? !this.offer[i] : i !== 0) return false;
+      if (this.offer.length) this.items.push(this.offer[i].id);
+      this.offer = [];
       this.mode = 'play';
+      if (this.offerKind === 'super') {
+        this.chapter++;
+        this.setupChapter();
+      } else {
+        this.player.inv = Math.max(this.player.inv, PLAYER_ABILITIES.health.spawnProtection);
+        if (this.wave < VoidUpgrades.RULES.waves) this.beginWave(this.wave + 1);
+        else this.createCampaignBoss();
+      }
       return true;
     }
     setDebugInvincible(enabled) {
@@ -1450,10 +1588,11 @@
       this.player.face = 0;
       this.mode = 'play';
       if (bossFight) {
+        this.beginWave(VoidUpgrades.RULES.waves);
         this.spawned = this.waveTotal;
-        this.createBoss();
+        this.createCampaignBoss();
       }
-      this.say(`DEBUG / LEVEL ${chapter} / ${bossFight ? 'BOSS FIGHT' : 'FULL WAVE'}`, 3);
+      this.say(`DEBUG / LEVEL ${chapter} / ${bossFight ? 'BOSS FIGHT' : 'WAVE 1'}`, 3);
       return true;
     }
     pause() {
@@ -1527,6 +1666,8 @@
     TYPES,
     THEMES,
     WAVES,
+    campaignHealth,
+    SUPERS: VoidUpgrades.SUPERS,
     UPGRADES,
     PLAYER_ABILITIES,
     synergy,

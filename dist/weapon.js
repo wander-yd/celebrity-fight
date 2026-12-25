@@ -54,10 +54,13 @@ const VoidWeapon = (() => {
         if (!clone) arena.events.push('swing');
         return;
       }
+      if (!clone && arena.has('veto')) arena.vetoShots(origin);
+      const landslide = arena.has('landslide');
+      if (landslide) rules = { ...rules, range: rules.range * VoidUpgrades.RULES.spinReach, arc: Math.PI * 2 };
       if (third && kit.third.kind === 'spin') rules = { ...rules, range: kit.third.range, arc: Math.PI * 2 };
       room.swings.push({
         x: origin.x, y: origin.y, face, r: rules.range,
-        life: base.trailDuration, max: base.trailDuration, clone, ...kit ? { arc: rules.arc } : {}
+        life: base.trailDuration, max: base.trailDuration, clone, ...kit || landslide ? { arc: rules.arc } : {}
       });
       let echoUsed = false;
       const inCone = p => dist(origin, p) < rules.range + (p.r || 0) &&

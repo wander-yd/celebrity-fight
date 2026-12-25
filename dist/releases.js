@@ -3,11 +3,28 @@
 // Human-maintained release history. Dates use Asia/Kuala_Lumpur.
 // Current publication resolves by projectId + version; exact historical IDs are filled next release.
 const VoidReleases = Object.freeze({
-  "currentVersion": 55,
-  "displayVersion": "0.9.0",
+  "currentVersion": 56,
+  "displayVersion": "0.10.0",
   "projectId": "appgprj_6ad740f9f07081918e87fce2aa1f3a9f",
   "entries": [
     {
+      "version": 56,
+      "displayVersion": "0.10.0",
+      "date": "2026-12-25",
+      "type": "Campaign",
+      "title": "Three waves, more upgrades and super upgrades",
+      "changes": [
+        "Every level now has three waves of enemies before the Boss. The later waves are bigger.",
+        "You pick an upgrade after every wave. One choice fits your build, one is good with anything and one is something new.",
+        "Four new upgrades: Golden Parachute, Veto, Presidential Pardon and Campaign Donors.",
+        "Every upgrade can be taken a second time for a stronger version, marked II.",
+        "A beaten Boss drops a golden case with a super upgrade. There are six, and each one changes how you play.",
+        "The Items page in Debug can add any upgrade to the current run."
+      ],
+      "verification": "Automated regressions, a simple computer player and an emulated browser passed. Difficulty for people still needs a playtest."
+    },
+    {
+      "commitSha": "16c73bac0e6285884cbda97ee8427af757999043",
       "version": 55,
       "displayVersion": "0.9.0",
       "date": "2026-12-25",

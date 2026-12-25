@@ -523,7 +523,7 @@ const VoidArt = (() => {
     if (!h.done && h.t < .42) stamp('missile', missileArt, X(h.x), Y(h.y - h.t * 900));
   }
   function field(z) {
-    const x = X(z.x), y = Y(z.y), radius = z.r / cell, c = z.kind === 'settle' ? '#f7d782' : z.kind === 'pull' ? '#a6e5f0' : '#d9fb76';
+    const x = X(z.x), y = Y(z.y), radius = z.r / cell, c = z.kind === 'slow' && z.second ? '#ff9a5c' : z.kind === 'settle' ? '#f7d782' : z.kind === 'pull' ? '#a6e5f0' : '#d9fb76';
     oval(c + '1c', x, y, Math.round(radius), Math.round(radius));
     ring(c, x, y, radius, 2, 6);
     if (z.kind === 'pull') ring(c, x, y, radius * (1 - clock * 2 % 1), 1, 3);
@@ -545,7 +545,18 @@ const VoidArt = (() => {
       box('#ffd15c', Math.round(x - Math.cos(a) * tail) - 2, Math.round(y - Math.sin(a) * tail) - 2, 4, 4);
     } else if (s.kind === 'shard') {
       for (let i = -4; i <= 4; i++) box(i > 1 ? '#fff' : '#ffafc5', Math.round(x + Math.cos(a) * i) - 1, Math.round(y + Math.sin(a) * i) - 1, i > 2 ? 1 : 2, i > 2 ? 1 : 2);
-    } else for (const radius of [6, 10]) ring(s.kind === 'echo' ? '#9ff7d1' : s.kind === 'clone' ? '#d4b1ff' : '#fff0a5', x - Math.round(Math.cos(a) * 3), y - Math.round(Math.sin(a) * 3), radius, 2, 0, a - .9, a + .9);
+    } else for (const radius of [6, 10]) ring(s.kind === 'veto' ? '#ffd15c' : s.kind === 'echo' ? '#9ff7d1' : s.kind === 'clone' ? '#d4b1ff' : '#fff0a5', x - Math.round(Math.cos(a) * 3), y - Math.round(Math.sin(a) * 3), radius, 2, 0, a - .9, a + .9);
+  }
+  // What a beaten Boss drops: a gold briefcase in a turning shine.
+  function goldCase(x, y) {
+    for (let i = 0; i < 8; i++) {
+      const a = clock * .8 + i * TAU / 8;
+      for (let n = 14; n < 20; n += 2) box(i % 2 ? '#ffd15c' : '#fff3b8', Math.round(x + Math.cos(a) * n), Math.round(y - 7 + Math.sin(a) * n));
+    }
+    box(INK, x - 4, y - 18, 8, 5); box('#ffd15c', x - 3, y - 17, 6, 1);
+    box(INK, x - 11, y - 14, 22, 15); box('#e0a52e', x - 10, y - 13, 20, 13); box('#ffd15c', x - 10, y - 13, 20, 6); box('#fff3b8', x - 9, y - 12, 18, 1);
+    box('#9a6a16', x - 10, y - 7, 20, 1); box(INK, x - 2, y - 9, 4, 5); box('#fff3b8', x - 1, y - 8, 2, 3);
+    for (const side of [-8, 6]) box('#9a6a16', x + side, y - 13, 2, 13);
   }
   // Everything that stands on the floor, drawn small and enlarged as one picture.
   function figures(game, heroes) {
@@ -564,10 +575,11 @@ const VoidArt = (() => {
     if (room.pickup && !room.pickup.used) {
       const kit = room.pickup;
       shadow(X(kit.x), Y(kit.y + 12), 10);
-      stamp('kit', kitArt, X(kit.x), Y(kit.y + 12) - (Math.sin(clock * 4) > 0 ? 2 : 1));
+      if (game.mode === 'reward' || game.pausedFrom === 'reward') goldCase(X(kit.x), Y(kit.y + 12) - (Math.sin(clock * 4) > 0 ? 2 : 1));
+      else stamp('kit', kitArt, X(kit.x), Y(kit.y + 12) - (Math.sin(clock * 4) > 0 ? 2 : 1));
     }
     for (const { hunter: p } of heroes) if (p.jump > 0) {
-      ring('#d9fb76', X(p.x), Y(p.y), PLAYER_ABILITIES.landing.radius / cell, 1, 4);
+      ring('#d9fb76', X(p.x), Y(p.y), (game.has('tower') ? VoidUpgrades.RULES.towerRadius : PLAYER_ABILITIES.landing.radius) / cell, 1, 4);
       oval('#0b0d22b0', X(p.x), Y(p.y + 13), 7, 2);
     }
     const list = room.mobs.filter(e => e.hp > 0 && IMP[e.type]).map(e => [e.y, () => mob(e, game.chapter)]);

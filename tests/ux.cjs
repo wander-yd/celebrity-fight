@@ -71,7 +71,7 @@ test('Pause puts Resume before collapsed Controls and Build, with keyboard focus
 });
 test('HUD keeps readable health and Boss health without a following jump caption', () => {
   const h = start();
-  h.run('game.debugJump(2,true);game.boss.hp=77.5;game.player.hp=3;game.player.jumpCd=.75;hud()');
+  h.run('game.debugJump(2,true);game.boss.hp=game.boss.maxhp/2;game.player.hp=3;game.player.jumpCd=.75;hud()');
   assert.equal(h.el('chapter-label').textContent, 'LEVEL 2 / 5');
   assert.equal(h.el('health').textContent, '♥ ♥ ♥ ♡ ♡ ♡ ');
   assert.equal(h.el('boss-meter').hidden, false);
@@ -154,9 +154,28 @@ test('upgrade cards lead with action summaries, choose once, and preserve health
   assert.equal(h.run('game.chapter'), 2);
   assert.equal(h.run('game.items.length'), 1);
   assert.equal(h.run('game.mode'), 'play');
-  h.run("game.items=VoidArena.UPGRADES.map(x=>x.id);game.debugJump(1,true);game.boss.grace=0;game.damage(game.boss,999);game.finishIfClear();game.player.x=game.room.pickup.x;game.player.y=game.room.pickup.y;game.step(.01);syncOverlay()");
+  h.run("game.items=[...VoidArena.UPGRADES,...VoidArena.UPGRADES,...VoidArena.SUPERS].map(x=>x.id);game.debugJump(1,true);game.boss.grace=0;game.damage(game.boss,999);game.finishIfClear();game.player.x=game.room.pickup.x;game.player.y=game.room.pickup.y;game.step(.01);syncOverlay()");
   h.click('buildContinue');
   assert.equal(h.run('game.chapter'), 2);
+});
+test('a cleared wave offers labelled cards, second copies read II, and a Boss drops gold cards', () => {
+  const h = start();
+  h.run("game.items=VoidArena.UPGRADES.map(x=>x.id);game.spawned=game.waveTotal;for(let i=0;i<100&&game.mode==='play';i++)game.step(1/60,{});syncOverlay();hud()");
+  assert.equal(h.run('game.mode'), 'upgrade');
+  assert.equal(h.el('wave-label').textContent, 'WAVE 1 / 3 · ENEMIES 6 / 6');
+  let html = h.el('overlay').innerHTML;
+  assert.ok(html.includes('Wave 1 cleared') && html.includes('Next: wave 2 of 3') && html.includes('FITS YOUR BUILD') && html.includes(' II</b>'));
+  assert.ok(!html.includes('undefined'));
+  h.click('pick0');
+  h.run('hud()');
+  assert.ok(h.el('equipped').textContent.includes('²'));
+  h.run('game.debugJump(1,true);game.boss.grace=0;game.damage(game.boss,9999);game.finishIfClear();draw();Object.assign(game.player,{x:game.room.pickup.x,y:game.room.pickup.y});game.step(.01);syncOverlay()');
+  html = h.el('overlay').innerHTML;
+  assert.ok(html.includes('BIDEN dropped a') && html.includes('choices super') && !html.includes('undefined'));
+  h.click('pick1');
+  assert.equal(h.run('game.chapter'), 2);
+  h.click('pause');
+  assert.ok(h.el('overlay').innerHTML.includes('super-tag'));
 });
 test('Codex remains reachable and password locked from menus and paused Play mode', () => {
   const h = harness();

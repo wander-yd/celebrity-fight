@@ -19,7 +19,7 @@ const old = prior('core.js'),
 function make(source, chapter, boss, items) {
   const env = {};
   vm.createContext(env);
-  if (source === current) for (const module of ['weapon', 'pickup', 'actor-state', 'projectile', 'effects', 'characters', 'boss-skills']) vm.runInContext(fs.readFileSync('dist/' + module + '.js', 'utf8'), env);
+  if (source === current) for (const module of ['weapon', 'pickup', 'actor-state', 'projectile', 'effects', 'characters', 'boss-skills', 'upgrades']) vm.runInContext(fs.readFileSync('dist/' + module + '.js', 'utf8'), env);
   vm.runInContext(source, env);
   let seed = 811;
   const g = new env.VoidArena.Arena(() => {
@@ -81,8 +81,11 @@ const a0 = make(old, 1, false, []),
   b0 = make(current, 1, false, []);
 for (const key of ['PLAYER_ABILITIES', 'TYPES']) assert.equal(JSON.stringify(a0.api[key]), JSON.stringify(b0.api[key]), key + ' config changed');
 // Levels four and five were added later; the first three stay as they were.
-for (const key of ['THEMES', 'WAVES']) assert.equal(JSON.stringify(a0.api[key]), JSON.stringify(b0.api[key].slice(0, 3)), key + ' config changed');
-assert.equal(JSON.stringify(a0.api.ITEMS), JSON.stringify(b0.api.UPGRADES), 'upgrade data changed');
+assert.equal(JSON.stringify(a0.api.THEMES), JSON.stringify(b0.api.THEMES.slice(0, 3)), 'THEMES config changed');
+// Build56 split each level into three waves; who arrives and how fast stayed the same.
+const arrivals = waves => JSON.stringify(waves.slice(0, 3).map(({ interval, roster }) => ({ interval, roster })));
+assert.equal(arrivals(a0.api.WAVES), arrivals(b0.api.WAVES), 'WAVES config changed');
+assert.equal(JSON.stringify(a0.api.ITEMS), JSON.stringify(b0.api.UPGRADES.slice(0, 6)), 'upgrade data changed');
 let count = 0;
 for (const chapter of [1, 2, 3]) for (const boss of [false, true]) for (const items of builds) {
   const a = make(old, chapter, boss, items).g,

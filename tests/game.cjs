@@ -12,6 +12,7 @@ vm.runInContext(fs.readFileSync('dist/projectile.js', 'utf8'), env);
 vm.runInContext(fs.readFileSync('dist/effects.js', 'utf8'), env);
 vm.runInContext(fs.readFileSync('dist/characters.js', 'utf8'), env);
 vm.runInContext(fs.readFileSync('dist/boss-skills.js', 'utf8'), env);
+vm.runInContext(fs.readFileSync('dist/upgrades.js', 'utf8'), env);
 vm.runInContext(fs.readFileSync('dist/core.js', 'utf8'), env);
 const C = env.VoidArena;
 let seed = 8521,
@@ -37,6 +38,16 @@ function clear(g) {
   g.player.inv = 999;
   g.spawnTimer = 999;
 }
+// Beats the current wave (or the Boss) at once and waits for what follows.
+function beat(g) {
+  if (g.boss) {
+    g.boss.grace = 0;
+    g.damage(g.boss, 99999);
+  } else g.spawned = g.waveTotal;
+  g.room.mobs = [];
+  g.player.inv = 999;
+  for (let i = 0; i < 100 && g.mode === 'play'; i++) g.step(1 / 60);
+}
 function test(name, fn) {
   fn();
   passed++;
@@ -54,7 +65,8 @@ test('single arena has no room-transition or boss-transit API', () => {
     assert.ok(g.room);
     assert.equal(g.room.name, 'ARENA');
     assert.equal(g.room.pickup, null);
-    assert.equal(g.waveTotal, [15, 21, 24, 26, 28][i - 1]);
+    assert.equal(g.wave, 1);
+    assert.equal(g.waveTotal, C.WAVES[i - 1].counts[0]);
   }
 });
 test('overhead hit waits for downswing, occurs once and captures mouse direction', () => {
@@ -187,8 +199,7 @@ test('ordinary shield rules unchanged; jump landing stuns and breaks shield', ()
 test('original boss HP, speed and uninterrupted phases; survivors still gate completion', () => {
   const g = fresh();
   const arena = g.arena;
-  g.spawned = g.waveTotal;
-  g.finishIfClear();
+  g.createCampaignBoss();
   const b = g.boss;
   b.grace = 0;
   assert.equal(b.hp, 105);
@@ -404,12 +415,14 @@ test('item offers remain unique and guarantee a compatible option', () => {
       const offer = g.makeOffer();
       assert.equal(offer.length, 3);
       assert.equal(new Set(offer.map(x => x.id)).size, 3);
-      assert.ok(offer.every(x => x.id !== item.id));
-      assert.ok(offer.some(x => C.synergy(item.id, x.id)));
+      const fits = offer[g.offerWhy.indexOf('FITS YOUR BUILD')];
+      assert.ok(fits.id === item.id || C.synergy(item.id, fits.id), 'a second copy or a partner');
+      assert.ok(offer[g.offerWhy.indexOf('GOOD WITH ANYTHING')]?.general || offer.some(x => x.general));
+      assert.notEqual(offer[g.offerWhy.indexOf('SOMETHING NEW')].id, item.id);
     }
   }
 });
-test('all15 item pairs simulate with the actual melee-only loadout', () => {
+test('all item pairs simulate with the actual melee-only loadout', () => {
   for (let a = 0; a < C.UPGRADES.length; a++) for (let b = a + 1; b < C.UPGRADES.length; b++) {
     const g = fresh();
     g.items = [C.UPGRADES[a].id, C.UPGRADES[b].id];
@@ -490,21 +503,30 @@ test('pause freezes pending strike and all timers; restart clears attack and ite
   assert.equal(g.items.length, 0);
   assert.equal(g.soundWave, undefined);
 });
-test('full five-arena campaign requires clearing boss survivors, no room visits', () => {
+test('full five-arena campaign: three waves with a pick each, then a Boss and its super upgrade', () => {
   const g = fresh();
   for (let chapter = 1; chapter <= 5; chapter++) {
-    assert.equal(g.chapter, chapter);
-    g.spawned = g.waveTotal;
-    g.room.mobs = [];
-    g.finishIfClear();
-    for (let phase = 0; phase < 3; phase++) {
-      g.boss.grace = 0;
-      g.damage(g.boss, 999);
+    const arena = g.arena;
+    for (let wave = 1; wave <= 3; wave++) {
+      assert.equal(g.chapter, chapter);
+      assert.equal(g.wave, wave);
+      assert.equal(g.spawned, 0);
+      assert.equal(g.waveTotal, C.WAVES[chapter - 1].counts[wave - 1]);
+      assert.equal(g.boss, null);
+      beat(g);
+      assert.equal(g.mode, 'upgrade');
+      assert.equal(g.offerKind, 'wave');
+      assert.equal(g.offer.length, 3);
+      g.takeOffer(0);
+      assert.equal(g.mode, 'play');
+      assert.equal(g.arena, arena, 'the arena stays through the level');
     }
-    assert.ok(g.boss.dead);
+    assert.equal(g.boss.hp, C.campaignHealth(chapter));
+    g.boss.grace = 0;
+    g.damage(g.boss, 99999);
     g.spawnMob('chaser');
     g.finishIfClear();
-    assert.equal(g.mode, 'play');
+    assert.equal(g.mode, 'play', 'survivors keep the level open');
     g.room.mobs = [];
     g.finishIfClear();
     if (chapter < 5) {
@@ -515,11 +537,143 @@ test('full five-arena campaign requires clearing boss survivors, no room visits'
       });
       g.step(.01);
       assert.equal(g.mode, 'upgrade');
+      assert.equal(g.offerKind, 'super');
+      assert.equal(g.offer.length, 3);
+      assert.ok(g.offer.every(u => C.SUPERS.includes(u) && !g.has(u.id)));
       g.takeOffer(0);
     } else assert.equal(g.mode, 'win');
   }
-  assert.equal(g.items.length, 4);
-  assert.equal(g.score, 5000);
+  assert.equal(g.items.length, 19);
+  assert.equal(new Set(g.items.filter(id => C.SUPERS.some(u => u.id === id))).size, 4);
+  assert.ok(C.UPGRADES.every(u => g.level(u.id) <= 2));
+});
+test('a cleared wave waits for a short breath and for the player to land before offering a choice', () => {
+  const g = fresh();
+  clear(g);
+  g.spawned = g.waveTotal;
+  g.bullet(g.player, 0);
+  g.step(1 / 60);
+  assert.equal(g.mode, 'play');
+  assert.equal(g.room.bullets.length, 0);
+  ticks(g, 50);
+  g.jump();
+  ticks(g, 20);
+  assert.equal(g.mode, 'play', 'still in the air');
+  ticks(g, 25);
+  assert.equal(g.mode, 'upgrade');
+  assert.equal(g.player.jump, 0);
+});
+function armed(...items) {
+  const g = fresh();
+  clear(g);
+  g.items = items;
+  return g;
+}
+const dummy = (g, x, y, hp = 100) => Object.assign(g.spawnMob('turret', g.room, { x, y }), { hp, maxhp: hp, t: 999 });
+test('second copies: wider pull, double settlement, chained echo, landing clone, burning zone, marked damage', () => {
+  let g = armed('pull', 'pull');
+  let e = dummy(g, 610, 360);
+  g.land();
+  g.updateStatus(e, .1);
+  assert.equal(e.x, 594, 'reaches 130 px and pulls at 160 px/s');
+  g = armed('settle', 'settle');
+  e = dummy(g, 580, 360);
+  g.land();
+  g.updateFields(2.1);
+  assert.equal(e.hp, 96);
+  g = armed('bounce', 'bounce');
+  const row = [dummy(g, 540, 360), dummy(g, 640, 360), dummy(g, 640, 480)];
+  g.attack(g.player, row[0]);
+  for (let i = 0; i < 90; i++) g.updateProjectiles(1 / 60);
+  assert.deepEqual(row.map(x => x.hp), [96, 98, 98]);
+  g = armed('clone', 'clone');
+  g.jump();
+  g.land();
+  assert.equal(g.room.clones.length, 2);
+  g = armed('landing', 'landing');
+  e = dummy(g, 560, 360);
+  g.land();
+  ticks(g, 125);
+  assert.equal(e.hp, 90, 'the landing, then three burns of 2');
+  g = armed('chain', 'chain');
+  e = dummy(g, 520, 360);
+  g.land();
+  assert.equal(e.hp, 94);
+  g.damage(e, 4, 'melee');
+  assert.equal(e.hp, 88);
+});
+test('Golden Parachute, Veto, Pardon and Campaign Donors work, and improve with a second copy', () => {
+  let g = armed('rush');
+  g.land();
+  const x = g.player.x;
+  g.step(.05, { mx: 1 });
+  assert.ok(Math.abs(g.player.x - x - 220 * 1.45 * .05) < 1e-6);
+  ticks(g, 100);
+  assert.equal(g.player.rush, 0);
+  for (const copies of [1, 2]) {
+    g = armed(...Array(copies).fill('veto'));
+    g.bullet({ x: 540, y: 360 }, Math.PI);
+    g.bullet({ x: 420, y: 360 }, 0);
+    g.attack(g.player, { x: 700, y: 360 });
+    assert.equal(g.room.bullets.length, 1, 'only the shot in front');
+    assert.equal(g.room.shots.length, copies - 1);
+    if (copies > 1) assert.ok(g.room.shots[0].vx > 0);
+  }
+  for (const [copies, hearts] of [[1, 2], [2, 4]]) {
+    g = armed(...Array(copies).fill('pardon'));
+    Object.assign(g.player, { hp: 1, inv: 0 });
+    g.hurt();
+    assert.equal(g.mode, 'play');
+    assert.equal(g.player.hp, hearts);
+    Object.assign(g.player, { hp: 1, inv: 0 });
+    g.hurt();
+    assert.equal(g.mode, 'dead', 'once a level');
+  }
+  for (const [copies, need] of [[1, 14], [2, 8]]) {
+    g = armed(...Array(copies).fill('donor'));
+    g.player.hp = 3;
+    for (let i = 0; i < need; i++) {
+      assert.equal(g.player.hp, 3);
+      dummy(g, 200, 200, 0);
+      g.reap();
+    }
+    assert.equal(g.player.hp, 4);
+  }
+});
+test('each super upgrade changes play as described', () => {
+  let g = armed('landslide');
+  let e = dummy(g, 390, 360);
+  g.attack(g.player, { x: 700, y: 360 });
+  assert.equal(e.hp, 96, 'hits behind');
+  g = armed('tower');
+  e = dummy(g, 590, 360);
+  g.land();
+  assert.equal(e.hp, 93);
+  g = armed('term');
+  g.jump();
+  assert.equal(g.player.jumpCd, .75);
+  g = armed('nuke');
+  e = dummy(g, 100, 100);
+  for (let i = 0; i < 4; i++) g.land();
+  assert.equal(e.hp, 100);
+  g.bullet(e, 0);
+  g.land();
+  assert.equal(e.hp, 91);
+  assert.equal(g.room.bullets.length, 0);
+  g = armed('detail');
+  e = dummy(g, 420, 360);
+  ticks(g, 60);
+  assert.equal(g.room.clones.length, 1);
+  assert.ok(e.hp < 100, 'the bodyguard swings without input');
+  g.player.x = 200;
+  ticks(g, 120);
+  assert.ok(C.dist(g.room.clones[0], g.player) < 80, 'and keeps up');
+  g = armed('backlash');
+  e = dummy(g, 560, 360);
+  g.player.inv = 0;
+  g.hurt();
+  assert.equal(g.player.hp, 5);
+  assert.equal(e.hp, 86);
 });
 test('Boss entrance clears hostile leftovers and grants player entry safety', () => {
   const g = fresh();
@@ -642,15 +796,17 @@ test('original wave counts, spawn cadence and chapter-specific rosters restored'
     g.chapter = chapter;
     g.setupChapter();
     g.player.inv = 999;
-    assert.equal(g.waveTotal, [15, 21, 24][chapter - 1]);
+    assert.equal(g.waveTotal, C.WAVES[chapter - 1].counts[0]);
+    g.waveTotal = 99;
     assert.equal(g.spawnTimer, 1);
     const types = [];
     g.spawnMob = type => types.push(type);
-    for (let i = 0; i < rosters[chapter - 1].length * 2; i++) {
+    for (let i = 0; types.length < rosters[chapter - 1].length * 2; i++) {
       g.spawnTimer = 0;
       g.step(.01);
       assert.ok(Math.abs(g.spawnTimer - (1.15 - chapter * .12)) < 1e-9);
     }
+    assert.equal(types.length % C.WAVES[chapter - 1].packs[0], 0);
     assert.deepEqual(types, [...rosters[chapter - 1], ...rosters[chapter - 1]]);
   }
 });
@@ -787,7 +943,7 @@ test('health kits wait for survivors; the last Boss ends the run without a kit',
   assert.equal(g.mode, 'reward');
   g.debugJump(5, true);
   g.boss.grace = 0;
-  g.damage(g.boss, 999);
+  g.damage(g.boss, 9999);
   g.finishIfClear();
   assert.equal(g.mode, 'win');
   assert.equal(g.room.pickup, null);

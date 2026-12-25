@@ -415,7 +415,7 @@ function draw() {
       ctx.fillRect(pickup.x - 4, pickup.y - 15, 8, 22);
       ctx.fillRect(pickup.x - 11, pickup.y - 8, 22, 8);
     }
-    text('HEAL +' + PLAYER_ABILITIES.health.supplyHeal + ' / CONTINUE', pickup.x, pickup.y + 32, 12, '#e8f5db', 'center', true);
+    text('HEAL +' + PLAYER_ABILITIES.health.supplyHeal + ' / SUPER UPGRADE', pickup.x, pickup.y + 32, 12, '#e8f5db', 'center', true);
   }
   for (const z of r.fields) {
     if (!pixels) {
@@ -468,7 +468,7 @@ function draw() {
   }));
   if (pixels) {
     VoidArt.figures(g, heroes);
-    for (const c of r.clones) text('CROSSFIRE ' + c.life.toFixed(1) + 's', c.x, c.y + 30, 10, '#d5bbff', 'center');
+    for (const c of r.clones) if (!c.guard) text('CROSSFIRE ' + c.life.toFixed(1) + 's', c.x, c.y + 30, 10, '#d5bbff', 'center');
     for (const e of r.mobs) if (e.hp > 0) drawMob(e, ctx, g.chapter, true);
     drawBoss(true);
   } else drawFigures(r, heroes);

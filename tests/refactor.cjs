@@ -130,7 +130,7 @@ test('shared item values reach combat, pause, choices and Codex descriptions', (
   const guide = h.el('debug-body').innerHTML;
   for (const value of ['4-second settlement', '3 to 12 damage', '5 seconds', '6-second slowing', '7 seconds']) assert.ok(guide.includes(value), value);
   h.click('debug-close');
-  h.run("game.offer=VoidArena.UPGRADES.filter(x=>['settle','clone','chain'].includes(x.id));game.mode='upgrade';syncOverlay()");
+  h.run("game.items=[];game.offer=VoidArena.UPGRADES.filter(x=>['settle','clone','chain'].includes(x.id));game.mode='upgrade';syncOverlay()");
   const choices = h.el('overlay').innerHTML;
   for (const value of ['4-second settlement', '5 seconds', '7 seconds']) assert.ok(choices.includes(value), value);
 });

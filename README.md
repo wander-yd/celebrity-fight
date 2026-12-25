@@ -9,6 +9,7 @@ A buildless browser game. The intended rules and change boundaries live in `SPEC
 | `dist/core.js` | Pure combat simulation, shared ability/item definitions and generated item descriptions |
 | `dist/timing.js` | Fixed 60 Hz simulation clock, bounded stall recovery |
 | `dist/characters.js` | The six politicians: attack, landing, Boss skills, health and speed on each side |
+| `dist/upgrades.js` | Campaign upgrades, second copies, super upgrades and the choice rule |
 | `dist/boss-skills.js`, `dist/weapon.js`, `dist/projectile.js` | What each kind of skill, attack and shot does |
 | `dist/match.js`, `dist/ai.js` | Match upgrades and computer players |
 | `dist/camera.js` | Pure fixed-area camera, soft edge target and world/screen projection |
@@ -191,6 +192,8 @@ Figures and effects are drawn on a small canvas and enlarged, with each art pixe
 On a touch screen, Pause → MOVE TOUCH BUTTONS edits ATTACK and JUMP over the paused fight. It uses the same saved layout as the Guide's Controls page, separately for portrait and landscape. The Boss's SLAM button still finds its own place beside them.
 
 ## Levels four and five (0.9.0 / Build55)
+
+Each level has three waves in `WAVES` (`core.js`): `counts` is the size of each wave, `packs` how many enemies arrive together and `bossHealth` the Boss's health multiplier in a run. A cleared wave opens an upgrade choice (`makeOffer`); a beaten Boss opens a super upgrade choice (`makeSuperOffer`). `upgrades.js` holds the added upgrades, what the second copy of each one does, the super upgrades, their numbers and the rule for the three choices. None of this reaches matches or Boss Practice.
 
 The campaign ends after the last entry of `THEMES`. Levels four (Putin) and five (Kim) use the match skill kinds in `boss-skills.js` with their own numbers in `VoidBossSkills.CAMPAIGN`, so match balance never changes the campaign. `escalate` is their one-time attack at 68% and 35% health. Levels one to three stay under the historical parity test.
 
