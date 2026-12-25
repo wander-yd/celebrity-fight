@@ -12,7 +12,9 @@ A buildless browser game. The intended rules and change boundaries live in `SPEC
 | `dist/state.js` | Shared browser state and canvas/overlay references |
 | `dist/render.js` | Ordered canvas drawing passes and plain fallback figures |
 | `dist/art.js`, `dist/sprites.js`, `dist/stages.js` | Pixel artwork: motion and effects, characters, backdrops |
-| `dist/ui.js` | Menus, HUD text and sound |
+| `dist/ui.js` | Menus and HUD text |
+| `dist/sound.js` | Synthesised sound effects and the saved sound switch |
+| `dist/button-editor.js` | Moving the touch buttons on the real game screen |
 | `dist/debug.js` | Pausing Debug & Codex dialog |
 | `dist/controller.js` | Pure device-independent command format and simulation mapping |
 | `dist/input-keyboard.js` | Keyboard/mouse adapter |
@@ -176,3 +178,11 @@ No combat rules or tuning changed.
 - `art.js`: the shared pixel grid, motion, effects, main menu, Boss strip portraits and Guide pictures.
 
 Figures and effects are drawn on a small canvas and enlarged, with each art pixel covering a whole number of screen pixels so all pixels stay square and equal. Motion is derived from combat state while drawing and never writes back to it; reduced-motion settings turn off screen shake. Warned missile strikes show their exact blast radius, and belt arrows move at the speed the belt carries fighters. Browsers that cannot create canvases fall back to the plain figures in `render.js`.
+
+## Hit feel, sound and movable buttons (0.7.0 / Build52)
+
+`art.js` already compares each frame with the last to draw hits. It now also lists what was struck (`takeCues`), and `game.js` turns that list into sound and a short hold of the picture (`HIT_STOPS`, 0.035 to 0.15 s). The hold only delays the next combat step. It never changes a step, never runs in online matches, and is limited so fast hits do not become slow motion. Recoil is drawn only; positions stay the same. Reduced-motion settings turn off the hold and screen shake.
+
+`sound.js` builds every effect with Web Audio, without files. Sound starts off and the choice is stored under `void-arena-sound`.
+
+On a touch screen, Pause → MOVE TOUCH BUTTONS edits ATTACK and JUMP over the paused fight. It uses the same saved layout as the Guide's Controls page, separately for portrait and landscape. The Boss's SLAM button still finds its own place beside them.

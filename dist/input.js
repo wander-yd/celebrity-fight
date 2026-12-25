@@ -21,11 +21,11 @@ function setInputMode(mode) {
   syncTouchControls();
 }
 function syncTouchControls() {
-  const touch = inputMode === 'touch';
+  const touch = inputMode === 'touch', editing = buttonEditor.active;
   document.getElementById('game-stage').dataset.input = inputMode;
   document.getElementById('move-stick').hidden = !touch || !['play', 'tutorial', 'reward', 'bossPractice'].includes(game.mode);
-  document.getElementById('jump').hidden = !touch || !['play', 'tutorial', 'bossPractice'].includes(game.mode);
-  document.getElementById('attack').hidden = !touch || !['play', 'tutorial', 'bossPractice'].includes(game.mode);
+  document.getElementById('jump').hidden = !editing && (!touch || !['play', 'tutorial', 'bossPractice'].includes(game.mode));
+  document.getElementById('attack').hidden = !editing && (!touch || !['play', 'tutorial', 'bossPractice'].includes(game.mode));
   document.getElementById('slam').hidden = !touch || game.mode !== 'bossPractice' || playsHunter();
   updateControlHints();
 }
