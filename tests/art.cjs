@@ -95,4 +95,13 @@ test('every art pixel covers a whole number of screen pixels', () => {
     assert.ok(Math.abs(k - Math.round(k)) < 1e-9 && k >= 1, width + 'x' + height + ' ' + k);
   }
 });
+test('every playable figure draws each Hunter frame and Boss pose inside its sprite sheet', () => {
+  const h = harness();
+  h.run(`var drawn=[];for(const [who,{hunter,boss}] of Object.entries(VoidSprites.figures)){
+    const measure=(art,tall)=>{let top=0,wide=0,count=0;const add=(c,x,y,w=1,h=1)=>{count++;assert.match(c,/^#[0-9a-f]{3,6}$/);top=Math.min(top,y);wide=Math.max(wide,Math.abs(x),Math.abs(x+w))};art(add,(c,x,y,a,b)=>add(c,x-a,y-b,a*2+1,b*2+1));assert.ok(count>10&&wide<48&&-top<72&&-top>=tall,who+' '+-top)};
+    for(const frame of [0,1,2,3,4,'air'])for(const away of [false,true])measure(hunter(frame,away),32);
+    for(const step of [0,1,2])for(const pose of ['rest','up','out'])measure(boss(step,pose),50);
+    drawn.push(who)}`);
+  assert.equal(h.run('drawn.join()'), 'trump,biden,xi,khamenei,putin,kim');
+});
 console.log(passed + ' artwork tests passed');
