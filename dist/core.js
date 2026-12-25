@@ -83,8 +83,15 @@
       markDuration: 2
     })
   });
-  // Boss health against two Hunters. A first guess until people have played it.
-  const PAIR_BOSS_HEALTH = 1.6;
+  // Numbers that apply only in a match against a player-controlled Boss.
+  const MATCH = Object.freeze({
+    // Boss health by Hunter count, and what each finished draft adds to it: two
+    // Hunters gain two upgrades a round and the Boss only one. Set from computer-only matches.
+    bossHealth: Object.freeze([0, .7, 1.6]), bossGrowth: Object.freeze([0, .08, .45]),
+    roundEnd: 2.4, reveal: 4, draftTime: 30,
+    checkDamage: 1, markDuration: 3, markBonus: 1.5, slowMove: .6, pullSpeed: 220,
+    hasteSpeed: 1.25, drain: 8
+  });
   const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
   const dist = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
   const angleDiff = (a, b) => Math.atan2(Math.sin(a - b), Math.cos(a - b));
@@ -303,6 +310,12 @@
       trade();
       try { return run(); } finally { trade(); }
     }
+    owns(actor, id) {
+      return !!actor?.items?.includes(id);
+    }
+    bossOwns(id) {
+      return !!this.duel?.bossItems.includes(id);
+    }
     targets() {
       return this.room.mobs.filter(e => e.hp > 0).concat(this.boss && !this.boss.dead ? [this.boss] : []);
     }
@@ -339,6 +352,7 @@
       this.duel = null;
       this.partner = null;
       this.partnerAttackQueued = false;
+      this.draft = null;
       this.bossSlam = null;
       this.player = ActorState.player(PLAYER_ABILITIES, { x: 80, y: 336 });
       this.offer = [];
@@ -471,6 +485,10 @@
       hunter.inv = PLAYER_ABILITIES.health.hurtProtection;
       this.effect(hunter.x, hunter.y, 40, '#ff876f');
       this.events.push('hurt');
+      if (this.bossOwns('drain') && !this.boss.dead) {
+        this.boss.hp = Math.min(this.boss.maxhp, this.boss.hp + MATCH.drain);
+        this.label(this.boss.x, this.boss.y - 70, '+' + MATCH.drain, '#ff9db4');
+      }
       if (hunter.hp <= 0) {
         if (this.mode === 'bossPractice') {
           this.practiceHunterRespawn = 1.1;
@@ -484,6 +502,7 @@
       if (e.hp <= 0) return;
       if (e.type === 'boss') {
         if (e.grace > 0) return;
+        if (this.duel && e.mark > 0) n *= MATCH.markBonus;
         e.hp -= n;
         e.flash = .12;
         const phase = e.hp < e.maxhp * .35 ? 2 : e.hp < e.maxhp * .68 ? 1 : 0;
@@ -502,7 +521,7 @@
           e.dead = true;
           this.landingContacts.delete(e.id);
           this.score += 1000;
-          this.say(`BOSS DOWN / ENEMIES LEFT: ${this.remaining()}`, 4);
+          if (!this.duel) this.say(`BOSS DOWN / ENEMIES LEFT: ${this.remaining()}`, 4);
           this.effect(e.x, e.y, 120, '#ffde9e');
           if (this.has('chain') && e.mark > 0 && source !== 'shard') this.fragments(e);
           this.events.push('bossdead');
@@ -530,10 +549,11 @@
     }
     land() {
       const p = this.player,
-        a = PLAYER_ABILITIES;
+        a = PLAYER_ABILITIES,
+        has = id => this.mode === 'play' ? this.has(id) : this.owns(p, id);
       p.inv = Math.max(p.inv, a.landing.protection);
-      if (this.mode === 'play') {
-        for (const [item, kind, r, duration] of [['pull', 'pull', a.items.pullRadius, a.items.pullDuration], ['settle', 'settle', a.items.settleRadius, a.items.settleDuration], ['landing', 'slow', a.landingZone.radius, a.landingZone.duration]]) if (this.has(item)) this.zones().push({
+      if (this.mode === 'play' || this.duel) {
+        for (const [item, kind, r, duration] of [['pull', 'pull', a.items.pullRadius, a.items.pullDuration], ['settle', 'settle', a.items.settleRadius, a.items.settleDuration], ['landing', 'slow', a.landingZone.radius, a.landingZone.duration]]) if (has(item)) this.zones().push({
           id: this.uid++,
           kind,
           x: p.x,
@@ -548,9 +568,9 @@
       let hit = false;
       for (const e of this.targets()) if (dist(e, p) < a.landing.radius + e.r) {
         hit = true;
-        if (this.mode === 'play' && this.has('chain')) e.mark = a.items.markDuration;
+        if (['play', 'bossPractice'].includes(this.mode) && has('chain')) e.mark = this.duel ? MATCH.markDuration : a.items.markDuration;
         if (e.type === 'boss') {
-          if (e.staggerCd <= 0) {
+          if (e.staggerCd <= 0 && !this.bossOwns('armor')) {
             e.stun = a.landing.bossStagger;
             e.staggerCd = a.landing.bossResistance;
           }
@@ -564,7 +584,7 @@
         if (e.hp > 0 && dist(e, p) < p.r + e.r && !this.landingContacts.has(e.id)) {
           this.landingContacts.set(e.id, { remaining: .3 });
         }
-        this.label(e.x, e.y - e.r - 30, e.type === 'shield' ? `SHIELD BROKEN: ${a.landing.shieldBreak}s` : e.type === 'boss' ? 'BOSS STAGGERED' : 'STUNNED');
+        this.label(e.x, e.y - e.r - 30, e.type === 'shield' ? `SHIELD BROKEN: ${a.landing.shieldBreak}s` : e.type === 'boss' ? this.bossOwns('armor') ? 'IMMUNE' : 'BOSS STAGGERED' : 'STUNNED');
       }
       if (!hit) this.label(p.x, p.y - 35, 'LANDING PULSE');
       p.jumpOrigin = null;
@@ -617,12 +637,22 @@
     updateMelee(dt, aim) {
       return this.weapon.update(this, dt, aim);
     }
+    // Bouncing Checks in a match: a swing that also reaches further out.
+    throwCheck(origin) {
+      this.room.shots.push({
+        x: origin.x + Math.cos(origin.face) * 30, y: origin.y + Math.sin(origin.face) * 30,
+        vx: Math.cos(origin.face) * 470, vy: Math.sin(origin.face) * 470,
+        r: 6, life: .6, damage: MATCH.checkDamage, kind: 'echo', bounce: 0, pierce: 1, visited: []
+      });
+    }
     attack(origin, target, clone = false) {
       return this.weapon.attack(this, origin, target, clone);
     }
     hazard(x, y, r, delay, kind = 'blast', extra = {}) {
+      // A player's strikes reach the whole floor; the campaign keeps its old limits.
+      const [left, right, top, bottom] = this.mode === 'bossPractice' ? [ARENA.left, ARENA.right, ARENA.top, ARENA.bottom] : [70, 890, 125, 525];
       this.room.hazards.push(VoidProjectile.hazard(
-        clamp(x, 70, 890), clamp(y, 125, 525), r, delay, kind, extra
+        clamp(x, left, right), clamp(y, top, bottom), r, delay, kind, extra
       ));
     }
     bullet(origin, a, speed = 175, r = 6, kind = 'bullet') {
@@ -653,7 +683,7 @@
         const d = dist(pull, e);
         if (d > 0) {
           const a = PLAYER_ABILITIES.items,
-            step = Math.min(d, (e.type === 'boss' ? a.bossPullSpeed : a.pullSpeed) * dt);
+            step = Math.min(d, (this.duel ? MATCH.pullSpeed : e.type === 'boss' ? a.bossPullSpeed : a.pullSpeed) * dt);
           moveBody(this.room, e, (pull.x - e.x) / d * step, (pull.y - e.y) / d * step);
         }
       }
@@ -807,7 +837,7 @@
         c.life -= dt;
         c.t -= dt;
         if (c.life > 0 && c.t <= 0) {
-          this.beginSwing(c, aim, true);
+          this.beginSwing(c, typeof aim === 'function' ? aim(c) : aim, true);
           c.t = PLAYER_ABILITIES.melee.cycle;
         }
       }
@@ -845,32 +875,90 @@
       if (this.mode === 'bossPractice' && input.jumpPressed) return this.practiceBossStrike();
       return input.jumpPressed ? this.jump() : false;
     }
-    // One online match: a short countdown, then first knockout wins. It reuses the
-    // Boss Practice arena and controls, but nobody respawns.
-    // With two Hunters, a downed one stays out and the Boss must beat both.
+    // A match: first side to win three rounds. Each round starts with a short
+    // countdown and ends when the Boss or every Hunter is down. Between rounds each
+    // player secretly drafts one upgrade, then all picks are shown together.
     startDuel(hunters = 1) {
+      this.beginRound({ wins: { boss: 0, hunter: 0 }, round: 1, bossItems: [], hunters: Array.from({ length: hunters }, () => ({ items: [], gone: false })), side: null });
+      return true;
+    }
+    beginRound({ wins, round, bossItems, hunters, side }) {
       this.newRun();
       this.startBossPractice();
-      if (hunters === 2) {
+      this.duel = { countdown: 3, winner: null, champion: null, phase: 'fight', timer: 0, wins, round, target: VoidMatch.TARGET, bossItems, reveal: [], picked: [], side };
+      if (hunters.length === 2) {
         this.partner = ActorState.player(PLAYER_ABILITIES, { x: this.player.x, y: ARENA.centerY + 70 });
         this.player.y = ARENA.centerY - 70;
         this.partner.inv = 0;
-        this.hunters().forEach((hunter, slot) => hunter.slot = slot);
-        this.boss.hp = this.boss.maxhp = Math.round(this.boss.maxhp * PAIR_BOSS_HEALTH);
       }
-      this.duel = { countdown: 3, winner: null };
+      this.hunters().forEach((hunter, slot) => {
+        Object.assign(hunter, { slot, ...hunters[slot] });
+        if (hunter.gone) hunter.hp = 0;
+      });
+      const active = this.bodies().length || 1;
+      this.boss.hp = this.boss.maxhp = Math.round(this.boss.maxhp * (MATCH.bossHealth[active] + MATCH.bossGrowth[active] * (round - 1)));
+      if (this.bossOwns('haste')) this.boss.speed *= MATCH.hasteSpeed;
       this.messageTime = 0;
-      return true;
     }
     // A Hunter who disconnects counts as down; the other one fights on.
     dropHunter(slot) {
       const hunter = this.hunters()[slot];
-      if (hunter) hunter.hp = 0;
+      if (!hunter) return;
+      hunter.hp = 0;
+      hunter.gone = true;
+      if (this.draft) {
+        delete this.draft.offers[slot];
+        this.finishDraft();
+      }
+    }
+    // Everything the other side has shown so far.
+    opposing(who) {
+      return who === 'boss' ? this.hunters().flatMap(h => h.items) : this.duel.bossItems;
+    }
+    beginDraft() {
+      const offers = {}, random = () => this.random();
+      offers.boss = VoidMatch.offer('boss', this.duel.bossItems, this.opposing('boss'), random);
+      for (const hunter of this.hunters()) if (!hunter.gone) offers[hunter.slot] = VoidMatch.offer('hunter', hunter.items, this.opposing(hunter.slot), random);
+      // Kept outside `duel` because that is sent to every device.
+      this.draft = { offers, picks: {} };
+      Object.assign(this.duel, { phase: 'draft', timer: MATCH.draftTime, picked: [] });
+    }
+    // `who` is 'boss' or a Hunter's slot.
+    choose(who, index) {
+      const id = this.duel?.phase === 'draft' && this.draft?.offers[who]?.[index];
+      if (!id || this.draft.picks[who]) return false;
+      this.draft.picks[who] = id;
+      this.duel.picked.push(who);
+      this.finishDraft();
+      return true;
+    }
+    finishDraft() {
+      const { offers, picks } = this.draft, players = Object.keys(offers);
+      if (this.duel.phase !== 'draft' || players.some(who => !picks[who])) return;
+      this.duel.reveal = players.map(who => ({ who: who === 'boss' ? who : Number(who), id: picks[who] }));
+      for (const { who, id } of this.duel.reveal) (who === 'boss' ? this.duel.bossItems : this.hunters()[who].items).push(id);
+      Object.assign(this.duel, { phase: 'reveal', timer: MATCH.reveal });
+      this.draft = null;
+    }
+    stepBetweenRounds(dt) {
+      const duel = this.duel;
+      if (duel.champion) return;
+      // Offline there is nobody to keep waiting.
+      if (!(duel.phase === 'draft' && duel.side)) duel.timer = Math.max(0, duel.timer - dt);
+      if (duel.timer > 0) return;
+      if (duel.phase === 'over') this.beginDraft();
+      else if (duel.phase === 'draft') {
+        for (const who of Object.keys(this.draft.offers)) if (duel.phase === 'draft') this.choose(who === 'boss' ? who : Number(who), Math.floor(this.random() * 3));
+      } else if (duel.phase === 'reveal') this.beginRound({
+        wins: duel.wins, round: duel.round + 1, bossItems: duel.bossItems, side: duel.side,
+        hunters: this.hunters().map(({ items, gone }) => ({ items, gone }))
+      });
     }
     stepDuel(dt, input, hunterInput) {
       const duel = this.duel;
       if (duel.winner) {
         this.animate(dt);
+        this.stepBetweenRounds(dt);
         return;
       }
       if (duel.countdown > 0) {
@@ -881,6 +969,11 @@
       this.stepBossPractice(dt, input, hunterInput);
       if (this.boss.dead) duel.winner = 'hunter';
       else if (this.hunters().every(h => h.hp <= 0)) duel.winner = 'boss';
+      if (!duel.winner) return;
+      duel.wins[duel.winner]++;
+      if (duel.wins[duel.winner] >= duel.target) duel.champion = duel.winner;
+      Object.assign(duel, { phase: 'over', timer: MATCH.roundEnd });
+      this.say((duel.winner === 'boss' ? 'THE BOSS WINS ROUND ' : this.partner ? 'THE HUNTERS WIN ROUND ' : 'THE HUNTER WINS ROUND ') + duel.round, 4);
     }
     startBossPractice() {
       this.chapter = 3;
@@ -918,7 +1011,7 @@
     // during the windup to cancel it.
     practiceBossSlam() {
       if (!this.bossCanAct() || this.boss.stun > 0 || this.practiceCooldowns.slam > 0) return false;
-      this.bossSlam = { phase: 'windup', x: this.boss.x, y: this.boss.y, t: VoidBossSkills.SLAM.windup, r: 0, hits: [] };
+      this.bossSlam = { phase: 'windup', x: this.boss.x, y: this.boss.y, t: VoidBossSkills.SLAM.windup, r: 0, hits: [], again: this.bossOwns('quake') };
       this.practiceCooldowns.slam = VoidBossSkills.SLAM.cooldown;
       return true;
     }
@@ -930,7 +1023,16 @@
     }
     practiceBossStrike() {
       if (!this.bossCanAct() || this.practiceCooldowns.strike > 0) return false;
-      VoidBossSkills.practiceStrike(this, this.boss, this.nearestHunter(this.boss));
+      const nearest = this.nearestHunter(this.boss);
+      if (!this.bossOwns('barrage')) VoidBossSkills.practiceStrike(this, this.boss, nearest);
+      else {
+        const marks = this.bodies().map(h => ({ x: h.x, y: h.y }));
+        while (marks.length < 3) {
+          const a = this.rand(0, TAU);
+          marks.push({ x: nearest.x + Math.cos(a) * 100, y: nearest.y + Math.sin(a) * 100 });
+        }
+        for (const mark of marks) VoidBossSkills.practiceStrike(this, this.boss, mark);
+      }
       this.practiceCooldowns.strike = 3.8;
       return true;
     }
@@ -966,7 +1068,12 @@
       }
       if (input) {
         // Same movement, jump and landing rules as the single-player Hunter.
+        const grounded = hunter.jump <= 0;
         if (this.moveOnlineHunter(dt, input)) this.land();
+        // Here and not in jump(), which a Hunter's device repeats while predicting.
+        if (grounded && hunter.jump > 0 && this.owns(hunter, 'clone')) this.room.clones.push({
+          x: hunter.x, y: hunter.y, r: hunter.r, life: PLAYER_ABILITIES.items.cloneDuration, t: 0, face: hunter.face, slot: hunter.slot
+        });
         if (input.attackPressed) this.practiceHunterAttackQueued = true;
         if ((input.attack || this.practiceHunterAttackQueued) && hunter.attackCd <= 0) {
           this.beginSwing(hunter, this.aimFor({ aimAngle: hunter.face }));
@@ -1049,11 +1156,13 @@
         boss.flash = Math.max(0, boss.flash - dt);
         boss.stun = Math.max(0, boss.stun - dt);
         boss.staggerCd = Math.max(0, boss.staggerCd - dt);
+        if (this.duel) this.updateStatus(boss, dt);
         const facing = this.nearestHunter(boss);
         boss.face = Math.atan2(facing.y - boss.y, facing.x - boss.x);
         if (boss.stun <= 0 && this.bossSlam?.phase !== 'windup') {
           const mx = input.mx || 0, my = input.my || 0, n = Math.max(1, Math.hypot(mx, my));
-          moveBody(this.room, boss, mx / n * boss.speed * dt, my / n * boss.speed * dt);
+          const speed = boss.speed * (this.duel && boss.slow > 0 ? MATCH.slowMove : 1);
+          moveBody(this.room, boss, mx / n * speed * dt, my / n * speed * dt);
           if (input.attack && this.practiceCooldowns.volley <= 0) this.practiceBossVolley();
         }
       }
@@ -1061,6 +1170,10 @@
       if (this.partner) this.asPartner(() => this.updatePracticeHunter(dt, inputs[1] || {}));
       VoidBossSkills.tickSlam(this, dt, dist);
       this.updateMelee(dt, inputs[0] ? origin => this.aimFor({ aimAngle: origin.face }, origin) : { x: this.boss.x, y: this.boss.y });
+      if (this.duel) {
+        this.updateFields(dt);
+        this.updateClones(dt, clone => this.aimFor({ aimAngle: this.hunters()[clone.slot].face }, clone));
+      }
       this.updateProjectiles(dt);
       this.updateHazards(dt);
       this.animate(dt);

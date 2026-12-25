@@ -472,7 +472,7 @@ function draw() {
     drawBoss(true);
   } else drawFigures(r, heroes);
   if (g.partner) for (const { hunter, height } of heroes) {
-    if (hunter.hp > 0 && !(networkTest.isClient && hunter === p)) text(networkTest.isClient ? 'TEAMMATE' : 'HUNTER ' + (hunter.slot + 1), hunter.x, hunter.y - 60 - height, 11, hunter.slot ? '#ffffff' : '#9cc0ff', 'center', true);
+    if (hunter.hp > 0 && !(playsHunter() && hunter === p)) text(playsHunter() ? 'TEAMMATE' : 'HUNTER ' + (hunter.slot + 1), hunter.x, hunter.y - 60 - height, 11, hunter.slot ? '#ffffff' : '#9cc0ff', 'center', true);
   }
   for (const l of r.labels) {
     ctx.save();
@@ -502,7 +502,7 @@ function draw() {
       ellipse(b.x - 1, b.y - 1, 2, 2, '#ffe8dc');
     }
   }
-  if ((g.mode === 'play' || networkTest.isClient) && inputMode !== 'touch') {
+  if ((g.mode === 'play' || playsHunter()) && inputMode !== 'touch') {
     ctx.strokeStyle = '#f8e8baa0';
     ctx.lineWidth = 1.5;
     ctx.beginPath();
@@ -621,7 +621,7 @@ function drawFloor(theme) {
 // Online, each player has a different view; point at opponents outside it, and at a teammate.
 function drawOpponentArrows() {
   if (!game.duel || game.duel.winner) return;
-  if (!networkTest.isClient) for (const hunter of game.bodies()) drawArrow(hunter, '#ffa07d');
+  if (!playsHunter()) for (const hunter of game.bodies()) drawArrow(hunter, '#ffa07d');
   else {
     drawArrow(game.boss, '#ffa07d');
     if (game.partner?.hp > 0) drawArrow(game.partner, '#9cc0ff');
@@ -667,7 +667,7 @@ function drawShockwave() {
   ctx.restore();
 }
 function drawJumpCharge() {
-  if (!['play', 'tutorial', 'tutorialSuccess'].includes(game.mode) && !networkTest.isClient) return;
+  if (!['play', 'tutorial', 'tutorialSuccess'].includes(game.mode) && !playsHunter()) return;
   const p = game.player;
   if (p.jumpCd <= 0 && jumpFlash <= 0) return;
   const x = p.x,

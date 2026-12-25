@@ -283,3 +283,11 @@ Three devices finish one match. The second Hunter has its own spawn, controls, h
 Move the connection method into its own file, because it has not been tried on real phones and may have to change.
 
 Out of scope: rounds and score, upgrades, a third Hunter, AI players, a second Hunter character, balance tuning.
+
+## First to three rounds and computer players slice — 0.6.0 / Build51
+
+Boss against Hunters becomes a match: first to 3 round wins, with one secret pick of three upgrades per player between rounds, then a shared reveal. Each side sees choices that answer the other side's upgrades. Computer players can fill every other seat, so one person can test either side alone.
+
+Unchanged: campaign combat, upgrades and Bosses; host authority. Out of scope: computer players inside an online room, a third Hunter, a second Hunter character, difficulty settings.
+
+Acceptance: a match ends on every path; picks do not reach another device before the reveal; one person can finish, restart and switch sides from the menu. Balance with people remains a human test.

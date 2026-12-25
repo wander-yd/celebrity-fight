@@ -33,6 +33,8 @@ const game = new Arena(),
     y: 330,
     down: false
   };
+// Whether this device controls a Hunter in a match, online or against the computer.
+const playsHunter = () => networkTest.isClient || game.duel?.side === 'hunter';
 let lastView = '',
   menuPage = 'main',
   menuNotice = '',

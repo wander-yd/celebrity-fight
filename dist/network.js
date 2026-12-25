@@ -3,7 +3,7 @@
 // Online match, one Boss against one or two Hunters. The Boss host runs Arena;
 // Hunters send commands and receive authoritative snapshots over VoidTransport.
 const VoidNetwork = (() => {
-  const VERSION = 4;
+  const VERSION = 5;
   function copy(value) { return JSON.parse(JSON.stringify(value)); }
   function snapshot(game) {
     const room = copy({ ...game.room, melee: [], swings: [] });
@@ -58,7 +58,9 @@ const VoidNetwork = (() => {
       // Hunter: the link to the host, waiting taps, and recent steps so its own
       // movement can be replayed on host state.
       hostLink = null, pendingAttack = false, pendingJump = false, attackWasHeld = false, lastInputSentAt = 0, inputSeq = 0, receivedSeq = -1,
-      stepCount = 0, history = [], sentSteps = new Map(), lastSent = null, bossTarget = null, sinceSnapshot = 0;
+      stepCount = 0, history = [], sentSteps = new Map(), lastSent = null, bossTarget = null, sinceSnapshot = 0,
+      // Hunter: this player's own secret choices. Nobody else's are sent.
+      draft = null;
     const status = text => onStatus({ text, code, role, active: !!role, connected, hunters: hunters.length });
     function reset() {
       const oldRoom = room;
@@ -67,7 +69,7 @@ const VoidNetwork = (() => {
       hunters = []; snapshotElapsed = snapshotSeq = 0; outgoingEvents = [];
       hostLink = null; pendingAttack = pendingJump = attackWasHeld = false;
       lastInputSentAt = inputSeq = 0; receivedSeq = -1;
-      stepCount = sinceSnapshot = 0; history = []; sentSteps = new Map(); lastSent = null; bossTarget = null;
+      stepCount = sinceSnapshot = 0; history = []; sentSteps = new Map(); lastSent = null; bossTarget = null; draft = null;
       oldRoom?.close();
     }
     function shutdown(message = '') {
@@ -78,6 +80,10 @@ const VoidNetwork = (() => {
     }
     const valid = packet => !!packet && typeof packet === 'object' && packet.v === VERSION;
     function receiveInput(hunter, packet) {
+      if (valid(packet) && packet.t === 'pick' && connected && packet.round === game.duel?.round) {
+        game.choose(hunters.indexOf(hunter), packet.index);
+        return;
+      }
       if (!valid(packet) || packet.t !== 'input' || !Number.isInteger(packet.seq) || packet.seq <= hunter.receivedSeq) return;
       hunter.receivedSeq = packet.seq;
       hunter.input = VoidInput.command(packet.input);
@@ -93,6 +99,7 @@ const VoidNetwork = (() => {
       receivedSeq = packet.seq;
       lastPacketAt = performance.now();
       sinceSnapshot = 0;
+      draft = Array.isArray(packet.offer) ? { offer: packet.offer.map(String), mine: packet.mine ? String(packet.mine) : null } : null;
       if (Array.isArray(packet.events)) game.events.push(...packet.events.filter(e => typeof e === 'string'));
       if (predicting()) replay(packet);
       // Blend small corrections; jump straight to large ones such as a new match.
@@ -244,13 +251,16 @@ const VoidNetwork = (() => {
       const state = snapshot(game);
       snapshotSeq++;
       hunters.forEach((h, you) => {
-        if (!h.gone) h.link.send({ t: 'snapshot', v: VERSION, seq: snapshotSeq, you, ack: h.usedSeq, age: h.age, events: outgoingEvents, state });
+        if (!h.gone) h.link.send({ t: 'snapshot', v: VERSION, seq: snapshotSeq, you, ack: h.usedSeq, age: h.age, events: outgoingEvents, state, offer: game.draft?.offers[you], mine: game.draft?.picks[you] });
       });
       outgoingEvents = [];
     }
     // Sounds the Hunter should hear too. Its own jump already played there.
     function relay(events) {
       if (connected && role === 'boss') outgoingEvents.push(...events.filter(e => e !== 'jump'));
+    }
+    function choose(index) {
+      return connected && role === 'hunter' && hostLink.send({ t: 'pick', v: VERSION, round: game.duel?.round, index });
     }
     function requestJump() {
       if (!connected || role !== 'hunter') return false;
@@ -284,8 +294,8 @@ const VoidNetwork = (() => {
         return { mx: h.input.moveX, my: h.input.moveY, aimAngle: h.input.aimAngle, attack: h.input.attackHeld, ...taps };
       });
     }
-    return Object.freeze({ host, join, start, tick, relay, requestJump, sendHunterInput, hunterInput, leave: () => shutdown(''),
-      get role() { return role; }, get connected() { return connected; }, get isClient() { return role === 'hunter'; }, get isActive() { return !!role; } });
+    return Object.freeze({ host, join, start, choose, tick, relay, requestJump, sendHunterInput, hunterInput, leave: () => shutdown(''),
+      get role() { return role; }, get draft() { return draft; }, get connected() { return connected; }, get isClient() { return role === 'hunter'; }, get isActive() { return !!role; } });
   }
   return Object.freeze({ create, snapshot, applySnapshot, roomCode, normalizeCode });
 })();
