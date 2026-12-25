@@ -41,7 +41,7 @@ const keyboardController = (() => {
       keys[e.key.toLowerCase()] = true;
       if (e.repeat) return;
       if (e.code === 'Space') playerController.jump();
-      if (e.key.toLowerCase() === 'p' || e.key === 'Escape') {
+      if (!networkTest.isActive && (e.key.toLowerCase() === 'p' || e.key === 'Escape')) {
         release();
         game.pause();
         syncOverlay();

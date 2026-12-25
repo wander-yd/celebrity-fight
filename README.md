@@ -25,7 +25,7 @@ No framework, bundler, install step or runtime dependency is required. Keep the 
 
 ## Play locally
 
-Open `dist/index.html` in a browser. Nothing needs installing. Only Debug → Network Test needs an internet connection.
+Open `dist/index.html` in a browser. Nothing needs installing. Only Multiplayer needs an internet connection.
 
 ## Verification
 
@@ -127,6 +127,14 @@ Full regression and historical frame-by-frame parity pass. The small modularizat
 The password-locked Debug tab can start Boss Practice, a standalone Khamenei test room. The player controls the Boss with WASD/arrow keys or the mobile movement stick; hold/click Attack for the radial volley and press Space/Strike for a delayed missile warning. A Hunter opponent moves around the Boss, attacks with the existing melee weapon, and attempts to leave missile warning circles. Defeated Hunters respawn, and a defeated practice Boss resets so the session continues. Pause/resume preserves the practice mode; starting a normal run clears practice state.
 
 The two practice attacks call helpers in `boss-skills.js`, and the normal chapter-three AI composes those same helpers in its original order and cooldown. Practice suppresses only the campaign threshold bombardment; normal-level Boss behavior remains parity-tested. Tests cover attack cooldowns, telegraph dodging, opponent attacks, resets, pause/resume, Debug entry and isolation from normal runs. Physical mobile control feel remains untested.
+
+## Online one-on-one match (0.5.0 / Build49)
+
+Main menu → Multiplayer. The host plays the Boss and shares a 5-character room code; the friend chooses Join a room and plays the Hunter. A 3-second countdown starts the match, the first knockout wins, and the host can start a rematch. The Hunter moves, aims, jumps and stomps by the single-player rules. The match lives in `Arena.duel` on top of Boss Practice; `network.js` still leaves every hit decision to the host.
+
+The Hunter sends input and the host sends snapshots, both at up to 30Hz. A snapshot updates the existing arena object: replacing it reads as a room change and drops held keys and fingers, which stopped phone Hunters from moving in Build48. Connections still use the free PeerJS service. Some networks block direct links; joining then stops after 15 seconds with a message. An online match does not pause. If the host's browser goes to the background, the match waits.
+
+This replaces the Debug network test described below.
 
 ## Two-device network test (0.4.0 / Build48)
 

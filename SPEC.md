@@ -261,3 +261,11 @@ Purpose: connect two devices for one isolated Boss-versus-Hunter combat validati
 Transport: pinned PeerJS browser library and its free PeerJS Cloud signaling; WebRTC data channels carry the gameplay packets directly between peers. Do not create or deploy a paid service, account/database, or TURN relay. Limit each host to one Hunter. Reject unknown protocol versions and stale sequence numbers. On link loss, stop simulation and leave the session visible so either device can exit; no reconnect/resume guarantee. Room identifiers are temporary peer IDs; no player identity or results are stored. This is a prototype trust model, not an anti-cheat design.
 
 Acceptance: full regression and deterministic historical parity; remote movement/attack damage only from host simulation; snapshot JSON contains no actor-reference cycles and restores melee actor links; Debug exposes clear Host/Join actions and leave path. A successful browser/device connection remains an explicit human test, not inferred from fixtures. Roll back to Build47 if client startup, ordinary Boss Practice, or chapter combat regresses.
+
+## Approved one-on-one match slice — 0.5.0 / Build49
+
+Turn the Build48 network test into a match two friends can start without Debug. Main menu: Tutorial, Single Player, Multiplayer (Host / Join). Five-character room codes. The online Hunter gets jump, stomp and aim by the existing single-player rules. Countdown, one winner, host rematch, clear messages for a wrong code, full room, timeout and disconnect. While jumping, the shadow stays on the ground at the landing spot. An arrow points to an opponent outside the view.
+
+Unchanged: combat numbers, campaign behavior, Debug Boss Practice, host authority. Out of scope: second Hunter, rounds, upgrades online, prediction, TURN relay, accounts, gamepad.
+
+Acceptance: full regression and historical parity; two linked browsers complete host, join, fight, result, rematch and leave. A session on two real devices remains a human test.

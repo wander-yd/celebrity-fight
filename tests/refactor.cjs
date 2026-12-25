@@ -19,7 +19,6 @@ function test(name, fn) {
 function start() {
   const h = harness();
   h.click('start');
-  h.click('skip');
   h.run('game.random=()=>.5;game.player.inv=999;game.spawnTimer=999');
   return h;
 }
@@ -100,7 +99,7 @@ test('chapter and run changes discard old accumulated time', () => {
 });
 test('hidden tutorial does not advance or catch up on visibility return', () => {
   const h = harness();
-  h.click('start');
+  h.click('tutorial');
   h.click('practice');
   h.frame(0);
   h.run('game.jump()');
@@ -121,7 +120,6 @@ test('shared item values reach combat, pause, choices and Codex descriptions', (
   const changed = fs.readFileSync('dist/core.js', 'utf8').replace(/settleDuration:\s*2\b/, 'settleDuration:4').replace(/settleBase:\s*2\b/, 'settleBase:3').replace(/settleBonusCap:\s*8\b/, 'settleBonusCap:9').replace(/cloneDuration:\s*3\b/, 'cloneDuration:5').replace(/markDuration:\s*2\b/, 'markDuration:7').replace(/(landingZone:\s*Object\.freeze\(\{[\s\S]*?duration:)\s*2\b/, '$1 6');
   const h = harness(changed);
   h.click('start');
-  h.click('skip');
   h.run("game.items=VoidArena.UPGRADES.map(x=>x.id);game.player.x=480;game.player.y=360;const target=game.spawnMob('shield',game.room,{x:530,y:360});target.hp=100;game.jump();assert.equal(game.room.clones[0].life,5);game.land();assert.equal(target.mark,7);assert.equal(game.room.fields.find(z=>z.kind==='settle').life,4);assert.equal(game.room.fields.find(z=>z.kind==='slow').life,6);for(let i=0;i<30;i++)game.record(target,'melee');game.updateFields(4.1);assert.equal(target.hp,84);");
   h.click('pause');
   const pause = h.el('overlay').innerHTML;

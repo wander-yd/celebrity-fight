@@ -1,8 +1,9 @@
 'use strict';
 
-// Debug-only two-browser transport. The Boss host runs Arena; the Hunter sends
+// Online one-on-one transport. The Boss host runs Arena; the Hunter sends
 // commands and receives authoritative snapshots over a PeerJS data channel.
 const VoidNetwork = (() => {
+  const VERSION = 2;
   function copy(value) { return JSON.parse(JSON.stringify(value)); }
   function snapshot(game) {
     const room = copy({ ...game.room, melee: [], swings: [] });
@@ -10,18 +11,21 @@ const VoidNetwork = (() => {
     room.melee = game.room.melee.map(({ origin, ...s }) => ({ ...s, originKey: swingOrigin(origin) }));
     room.swings = game.room.swings.map(({ origin, ...s }) => origin ? { ...s, originKey: swingOrigin(origin) } : { ...s });
     return {
-      v: 1, seq: game.time, mode: game.mode, chapter: game.chapter, score: game.score,
+      v: VERSION, mode: game.mode, chapter: game.chapter, score: game.score,
       time: game.time, player: copy(game.player), boss: copy(game.boss), arena: room,
       waveTotal: game.waveTotal, spawned: game.spawned, spawnTimer: game.spawnTimer,
-      practiceCooldowns: copy(game.practiceCooldowns), practiceHunterRespawn: game.practiceHunterRespawn,
+      duel: copy(game.duel), practiceCooldowns: copy(game.practiceCooldowns), practiceHunterRespawn: game.practiceHunterRespawn,
       practiceHunterAttackQueued: game.practiceHunterAttackQueued,
       practiceResetTimer: game.practiceResetTimer, message: game.message, messageTime: game.messageTime, uid: game.uid
     };
   }
   function applySnapshot(game, state) {
-    if (!state || state.v !== 1 || state.mode !== 'bossPractice' || !state.player || !state.boss || !state.arena) return false;
-    Object.assign(game, copy({ ...state, arena: undefined }));
-    game.arena = copy(state.arena);
+    if (!state || state.v !== VERSION || state.mode !== 'bossPractice' || !state.player || !state.boss || !state.arena) return false;
+    const { v, arena, ...rest } = state;
+    Object.assign(game, copy(rest));
+    // Keep the same arena object: a new one reads as a room change, which resets
+    // the camera and drops held keys and fingers.
+    Object.assign(game.arena, copy(state.arena));
     const actors = { player: game.player, boss: game.boss };
     for (const key of ['melee', 'swings']) for (const value of game.arena[key] || []) {
       if (value.originKey) value.origin = actors[value.originKey] || game.player;
@@ -31,114 +35,170 @@ const VoidNetwork = (() => {
     game.landingContacts = new Map();
     return true;
   }
-  function create({ game, onStatus = () => {}, onSnapshot = () => {}, onExit = () => {} }) {
-    let peer = null, connection = null, role = null, latestInput = null,
-      lastInputAt = 0, snapshotElapsed = 0, pendingAttack = false, inputSeq = 0, snapshotSeq = 0,
-      receivedInputSeq = -1, receivedSeq = -1, connected = false;
-    const status = (text, code = '') => onStatus({ text, code, role, active: !!role, connected });
-    function input(value) {
-      const c = VoidInput.command(value);
-      return { moveX: c.moveX, moveY: c.moveY, attackHeld: c.attackHeld, attackPressed: c.attackPressed, jumpPressed: false };
-    }
+  // Short codes avoid look-alikes (no 0/O, 1/I/L). The prefix keeps rooms apart
+  // from other PeerJS apps and from builds with a different packet format.
+  const ALPHABET = '23456789ABCDEFGHJKMNPQRSTUVWXYZ', CODE_LENGTH = 5, ROOM_PREFIX = 'void-arena-v' + VERSION + '-';
+  const JOIN_TIMEOUT = 15000, QUIET_AFTER = 2000;
+  function roomCode(random = Math.random) {
+    return Array.from({ length: CODE_LENGTH }, () => ALPHABET[Math.floor(random() * ALPHABET.length)]).join('');
+  }
+  function normalizeCode(value) {
+    const code = String(value || '').toUpperCase().replace(/[^0-9A-Z]/g, '');
+    return code.length === CODE_LENGTH && [...code].every(c => ALPHABET.includes(c)) ? code : null;
+  }
+  function create({ game, onStatus = () => {}, onConnected = () => {}, onExit = () => {} }) {
+    let peer = null, connection = null, role = null, code = '', connected = false, quiet = false, joinTimer = null,
+      latestInput = null, attackWaiting = false, jumpWaiting = false,
+      pendingAttack = false, pendingJump = false, attackWasHeld = false,
+      lastPacketAt = 0, lastInputSentAt = 0, snapshotElapsed = 0,
+      inputSeq = 0, snapshotSeq = 0, receivedInputSeq = -1, receivedSeq = -1;
+    const status = text => onStatus({ text, code, role, active: !!role, connected });
     function send(value) {
       if (!connection || !connection.open) return false;
       connection.send(value);
       return true;
     }
-    function shutdown(message = 'Disconnected') {
-      const wasActive = !!role;
+    function reset() {
       const oldPeer = peer;
-      peer = null; connection = null; role = null; latestInput = null; connected = false;
+      clearTimeout(joinTimer);
+      peer = null; connection = null; role = null; code = ''; connected = false; quiet = false;
+      latestInput = null; attackWaiting = jumpWaiting = pendingAttack = pendingJump = attackWasHeld = false;
+      lastInputSentAt = snapshotElapsed = inputSeq = snapshotSeq = 0;
+      receivedInputSeq = receivedSeq = -1;
       try { oldPeer?.destroy(); } catch (_) {}
-      status(message);
-      if (wasActive) onExit();
     }
-    function disconnected(message) {
-      connection = null; latestInput = null; connected = false; receivedInputSeq = -1;
-      status(message, role === 'boss' ? peer?.id || '' : '');
+    function shutdown(message = '') {
+      if (!role) return;
+      reset();
+      status('');
+      onExit(message);
     }
-    function attach(conn, hostSide) {
-      if (hostSide && connection) { conn.close(); return; }
-      connection = conn;
+    function receiveInput(packet) {
+      if (packet.t !== 'input' || !Number.isInteger(packet.seq) || packet.seq <= receivedInputSeq) return;
+      receivedInputSeq = packet.seq;
+      latestInput = VoidInput.command(packet.input);
+      // Packets can arrive faster than the simulation reads them; never lose a tap.
+      attackWaiting ||= latestInput.attackPressed;
+      jumpWaiting ||= latestInput.jumpPressed;
+      lastPacketAt = performance.now();
+    }
+    function receiveSnapshot(packet) {
+      if (packet.t !== 'snapshot' || !Number.isFinite(packet.seq) || packet.seq <= receivedSeq) return;
+      if (!applySnapshot(game, packet.state)) return;
+      receivedSeq = packet.seq;
+      lastPacketAt = performance.now();
+    }
+    function attach(conn, owner) {
       conn.on('open', () => {
+        if (peer !== owner || connected) { conn.close(); return; }
+        clearTimeout(joinTimer);
+        connection = conn;
         connected = true;
-        if (hostSide) { latestInput = { moveX: 0, moveY: 0, attackHeld: false, attackPressed: false }; lastInputAt = performance.now(); }
-        status(hostSide ? 'Hunter connected' : 'Connected as Hunter', hostSide ? peer?.id || '' : '');
-        if (!hostSide) send({ t: 'join', v: 1 });
+        lastPacketAt = performance.now();
+        status('');
+        onConnected(role);
       });
       conn.on('data', packet => {
-        if (!packet || typeof packet !== 'object' || packet.v !== 1) return;
-        if (hostSide) {
-          if (packet.t !== 'input' || !Number.isInteger(packet.seq) || packet.seq <= receivedInputSeq) return;
-          receivedInputSeq = packet.seq;
-          latestInput = input(packet.input);
-          lastInputAt = performance.now();
-          return;
-        }
-        if (packet.t !== 'snapshot' || !Number.isFinite(packet.seq) || packet.seq <= receivedSeq) return;
-        if (applySnapshot(game, packet.state)) {
-          receivedSeq = packet.seq;
-          onSnapshot(packet.state);
-        }
+        if (conn !== connection || !packet || typeof packet !== 'object' || packet.v !== VERSION) return;
+        if (role === 'boss') receiveInput(packet); else receiveSnapshot(packet);
       });
-      conn.on('close', () => disconnected('Connection closed · leave and restart the test'));
-      conn.on('error', () => disconnected('Connection error · leave and restart the test'));
+      const lost = () => {
+        if (conn === connection) shutdown('The other player disconnected.');
+        else if (peer === owner && role === 'hunter') shutdown('That room is full or closed.');
+      };
+      conn.on('close', lost);
+      conn.on('error', lost);
     }
-    function host() {
+    function openPeer(id, onOpen, onError) {
+      const current = id ? new Peer(id) : new Peer();
+      peer = current;
+      current.on('open', () => { if (peer === current) onOpen(current); });
+      current.on('error', error => { if (peer === current && !connected) onError(error?.type); });
+      // Phones drop the room service when the browser is in the background, for
+      // example while sending the code. A running match does not need it.
+      current.on('disconnected', () => setTimeout(() => {
+        if (peer === current && !connected && !current.destroyed) current.reconnect();
+      }, 1000));
+      return current;
+    }
+    function available() {
       if (role) return false;
-      if (typeof Peer !== 'function') { status('Network library unavailable'); return false; }
-      role = 'boss'; status('Connecting to free PeerJS signaling…');
-      try {
-        peer = new Peer();
-        peer.on('open', id => status('Share this room code with the Hunter', id));
-        peer.on('connection', conn => attach(conn, true));
-        peer.on('error', error => status(error?.type === 'unavailable-id' ? 'Room ID unavailable · restart test' : 'Peer connection error · restart test'));
-        peer.on('disconnected', () => status('Signaling disconnected · restart test'));
-      } catch (_) { role = null; status('Could not start network test'); return false; }
+      if (typeof Peer === 'function') return true;
+      onExit('Online play could not load. Check your internet connection and reload.');
+      return false;
+    }
+    function host(attempts = 5) {
+      if (!available()) return false;
+      role = 'boss';
+      const wanted = roomCode();
+      status('Opening a room…');
+      let opened = false;
+      const current = openPeer(ROOM_PREFIX + wanted, () => {
+        opened = true;
+        code = wanted;
+        status('Waiting for your friend to join…');
+      }, type => {
+        if (type === 'unavailable-id' && !opened && attempts > 1) { reset(); host(attempts - 1); }
+        else if (!opened || !['network', 'server-error', 'socket-error', 'socket-closed'].includes(type)) shutdown('Could not open a room. Try again.');
+      });
+      current.on('connection', conn => attach(conn, current));
       return true;
     }
-    function join(code) {
-      if (role) return false;
-      const room = String(code || '').trim();
-      if (!room || room.length > 80) { status('Enter the Boss room code'); return false; }
-      if (typeof Peer !== 'function') { status('Network library unavailable'); return false; }
-      role = 'hunter'; status('Connecting to Boss room…');
-      try {
-        peer = new Peer();
-        peer.on('open', () => attach(peer.connect(room, { reliable: true }), false));
-        peer.on('error', () => status('Could not join · check the code and try again'));
-        peer.on('disconnected', () => status('Signaling disconnected · restart test'));
-      } catch (_) { role = null; status('Could not join network test'); return false; }
+    function join(value) {
+      const wanted = normalizeCode(value);
+      if (!wanted) { status('Enter the 5-character room code.'); return false; }
+      if (!available()) return false;
+      role = 'hunter';
+      status('Connecting…');
+      joinTimer = setTimeout(() => shutdown('Could not connect. Try again, or put both devices on the same Wi-Fi.'), JOIN_TIMEOUT);
+      let asked = false;
+      openPeer(null, current => {
+        if (asked) return;
+        asked = true;
+        attach(current.connect(ROOM_PREFIX + wanted, { reliable: true }), current);
+      }, type => shutdown(type === 'peer-unavailable' ? 'No room with that code. Check it and try again.' : 'Could not connect. Try again.'));
       return true;
     }
+    // Called once per fixed step on both devices.
     function tick(dt) {
-      if (!connected || role !== 'boss') return;
+      if (!connected) return;
+      const silent = performance.now() - lastPacketAt > QUIET_AFTER;
+      if (silent !== quiet) {
+        quiet = silent;
+        status(quiet ? 'Waiting for the other player…' : '');
+      }
+      if (role !== 'boss') return;
       snapshotElapsed += dt;
-      if (snapshotElapsed < 1 / 15) return;
+      if (snapshotElapsed + 1e-9 < 1 / 30) return;
       snapshotElapsed = 0;
-      send({ t: 'snapshot', v: 1, seq: ++snapshotSeq, state: snapshot(game) });
+      send({ t: 'snapshot', v: VERSION, seq: ++snapshotSeq, state: snapshot(game) });
+    }
+    function requestJump() {
+      if (!connected || role !== 'hunter') return false;
+      pendingJump = true;
+      return true;
     }
     function sendHunterInput(command) {
       if (!connected || role !== 'hunter') return;
-      if (command.attackPressed) pendingAttack = true;
+      if (command.attackPressed || command.attackHeld && !attackWasHeld) pendingAttack = true;
+      attackWasHeld = command.attackHeld;
       const now = performance.now();
-      if (now - lastInputAt < 1 / 30 * 1000) return;
-      lastInputAt = now;
-      const value = input(command);
-      value.attackPressed = pendingAttack;
-      if (send({ t: 'input', v: 1, seq: ++inputSeq, input: value })) pendingAttack = false;
+      if (now - lastInputSentAt < 1000 / 30 && !pendingJump) return;
+      lastInputSentAt = now;
+      const aimAngle = command.aimAngle ?? Math.atan2(command.aim.y - game.player.y, command.aim.x - game.player.x);
+      const input = { moveX: command.moveX, moveY: command.moveY, aimAngle,
+        attackHeld: command.attackHeld, attackPressed: pendingAttack, jumpPressed: pendingJump };
+      if (send({ t: 'input', v: VERSION, seq: ++inputSeq, input })) pendingAttack = pendingJump = false;
     }
     function hunterInput() {
       if (!connected || role !== 'boss') return null;
-      if (!latestInput || performance.now() - lastInputAt > 350) return { mx: 0, my: 0, attack: false, attackPressed: false };
-      const value = { mx: latestInput.moveX, my: latestInput.moveY, attack: latestInput.attackHeld, attackPressed: latestInput.attackPressed };
-      latestInput.attackPressed = false;
-      return value;
+      const attackPressed = attackWaiting, jumpPressed = jumpWaiting;
+      attackWaiting = jumpWaiting = false;
+      if (!latestInput || performance.now() - lastPacketAt > 350) return { mx: 0, my: 0, attack: false, attackPressed, jumpPressed };
+      return { mx: latestInput.moveX, my: latestInput.moveY, aimAngle: latestInput.aimAngle, attack: latestInput.attackHeld, attackPressed, jumpPressed };
     }
-    function leave() { shutdown(''); }
-    return Object.freeze({ host, join, tick, sendHunterInput, hunterInput, leave,
-      get role() { return role; }, get connected() { return connected; }, get isClient() { return role === 'hunter'; }, get isActive() { return !!role; },
-      snapshot: () => snapshot(game), applySnapshot: value => applySnapshot(game, value) });
+    return Object.freeze({ host, join, tick, requestJump, sendHunterInput, hunterInput, leave: () => shutdown(''),
+      get role() { return role; }, get connected() { return connected; }, get isClient() { return role === 'hunter'; }, get isActive() { return !!role; } });
   }
-  return Object.freeze({ create, snapshot, applySnapshot });
+  return Object.freeze({ create, snapshot, applySnapshot, roomCode, normalizeCode });
 })();

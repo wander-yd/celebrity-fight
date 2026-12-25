@@ -25,7 +25,6 @@ function start(width = 390, height = 844, coarse = false) {
     }
   });
   h.click('start');
-  h.click('skip');
   h.frame(0);
   h.run('game.spawnTimer=999;game.player.inv=999');
   return h;

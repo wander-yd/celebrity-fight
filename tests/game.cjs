@@ -863,7 +863,6 @@ test('controller boot, three arena draws, overhead pose descends for every aim d
   } = require('./harness.cjs');
   const h = harness();
   h.click('start');
-  h.click('skip');
   h.frame(0);
   h.canvasListeners.pointerdown({
     pointerType: 'mouse',

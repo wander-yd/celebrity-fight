@@ -23,7 +23,6 @@ function open(options = {}) {
     ...options
   });
   h.click('start');
-  h.click('skip');
   h.frame(0);
   h.click('debug-open');
   assert.equal(h.el('debug-tab-controls'), null);

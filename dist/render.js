@@ -19,13 +19,14 @@ function textOn(ctx, s, x, y, size = 12, color = '#eee9db', align = 'left', bold
 function text(...args) {
   textOn(ctx, ...args);
 }
-function person(x, y, kind = 'trump', scale = 1, paint = ctx) {
+// `lift` raises the body only; the shadow stays on the ground at the landing spot.
+function person(x, y, kind = 'trump', scale = 1, paint = ctx, lift = 0) {
   const ctx = paint,
     ellipse = (...args) => ellipseOn(ctx, ...args);
   ctx.save();
   ctx.translate(x, y);
   ctx.scale(scale, scale);
-  ellipse(0, 9, 19, 7, '#0005');
+  if (!lift) ellipse(0, 9, 19, 7, '#0005');
   if (kind === 'pooh') {
     ellipse(-11, 19, 10, 6, '#e5ae2d');
     ellipse(11, 19, 10, 6, '#e5ae2d');
@@ -476,7 +477,11 @@ function draw() {
   }
   const jumpHeight = Math.sin(p.jump / PLAYER_ABILITIES.jump.duration * Math.PI) * 34;
   if (p.hp > 0 && (g.mode === 'reward' || p.inv <= 0 || Math.floor(p.inv * 14) % 2 === 0 || g.mode.startsWith('tutorial'))) {
-    person(p.x, p.y - jumpHeight);
+    if (jumpHeight > 0) {
+      const near = 1 - jumpHeight / 34 * .35;
+      ellipse(p.x, p.y + 9, 19 * near, 7 * near, '#000a');
+    }
+    person(p.x, p.y - jumpHeight, 'trump', 1, ctx, jumpHeight);
     downwardCash(p, jumpHeight);
   }
   for (const s of r.swings) {
@@ -546,7 +551,7 @@ function draw() {
       ellipse(b.x - 1, b.y - 1, 2, 2, '#ffe8dc');
     }
   }
-  if (g.mode === 'play' && !touchMove) {
+  if ((g.mode === 'play' || networkTest.isClient) && !touchMove) {
     ctx.strokeStyle = '#f8e8baa0';
     ctx.lineWidth = 1.5;
     ctx.beginPath();
@@ -558,9 +563,31 @@ function draw() {
     ctx.stroke();
   }
   ctx.restore();
+  drawOpponentArrow();
+}
+// Online, each player has a different view; point at an opponent outside it.
+function drawOpponentArrow() {
+  if (!game.duel || game.duel.winner) return;
+  const at = camera.worldToScreen(networkTest.isClient ? game.boss : game.player), margin = 28;
+  if (at.x >= 0 && at.x <= camera.width && at.y >= 0 && at.y <= camera.height) return;
+  const x = clamp(at.x, margin, camera.width - margin), y = clamp(at.y, margin, camera.height - margin);
+  ctx.save();
+  ctx.translate(x, y);
+  ctx.rotate(Math.atan2(at.y - y, at.x - x));
+  ctx.fillStyle = '#ffa07d';
+  ctx.strokeStyle = '#101b24';
+  ctx.lineWidth = 3;
+  ctx.beginPath();
+  ctx.moveTo(18, 0);
+  ctx.lineTo(-10, -13);
+  ctx.lineTo(-10, 13);
+  ctx.closePath();
+  ctx.stroke();
+  ctx.fill();
+  ctx.restore();
 }
 function drawJumpCharge() {
-  if (!['play', 'tutorial', 'tutorialSuccess'].includes(game.mode)) return;
+  if (!['play', 'tutorial', 'tutorialSuccess'].includes(game.mode) && !networkTest.isClient) return;
   const p = game.player;
   if (p.jumpCd <= 0 && jumpFlash <= 0) return;
   const x = p.x,

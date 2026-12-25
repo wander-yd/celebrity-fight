@@ -4,7 +4,7 @@ const { harness } = require('./harness.cjs');
 let passed = 0;
 function test(name, fn) { fn(); passed++; console.log('PASS ' + name); }
 const event = (id, x = 100, y = 200) => ({ pointerType: 'touch', pointerId: id, clientX: x, clientY: y, preventDefault() {} });
-function start(options) { const h = harness(undefined, options); h.click('start'); h.click('skip'); h.frame(0); h.run('game.random=()=>.5;game.spawnTimer=999;game.player.inv=999'); return h; }
+function start(options) { const h = harness(undefined, options); h.click('start'); if (h.el('skip')) h.click('skip'); h.frame(0); h.run('game.random=()=>.5;game.spawnTimer=999;game.player.inv=999'); return h; }
 test('command contract runs without browser state and snapshots mutable device coordinates', () => {
   const context = {}; vm.createContext(context);
   vm.runInContext(fs.readFileSync('dist/controller.js', 'utf8'), context);
@@ -74,7 +74,10 @@ test('representative keyboard/touch combat replay matches Build41 before extract
   // Exact Build41 sources (eb9a019 in backups/celebrity-fight-build46.bundle); that commit is not in GitHub history.
   const prior = file => fs.readFileSync(path.join(__dirname, 'fixtures/build41', file), 'utf8');
   for (const kind of ['keyboard', 'touch']) {
-    const before = start({ sources: { 'input.js': prior('input.js'), 'game.js': prior('game.js'), 'ui.js': prior('ui.js') } }), after = start();
+    // Build41 predates online play and the new menu; supply only the names it lacks.
+    const before = start({ sources: { 'input.js': prior('input.js'),
+      'game.js': 'const networkTest = { isActive: false, isClient: false, role: null };\n' + prior('game.js'),
+      'ui.js': "let lastMode = '';\n" + prior('ui.js') } }), after = start();
     const snapshot = h => h.run('JSON.stringify({mode:game.mode,player:game.player,room:game.room,time:game.time,items:game.items})');
     for (const h of [before, after]) {
       h.run("var enemy=game.spawnMob('shield',game.room,{x:game.player.x+60,y:game.player.y});enemy.hp=100;enemy.stun=999;enemy.broken=999");

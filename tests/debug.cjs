@@ -143,7 +143,6 @@ test('complete item collection after repeated debug jumps never creates a progre
 test('modal freezes full combat and resumes its exact prior mode without stuck input', () => {
   const h = harness();
   h.click('start');
-  h.click('skip');
   h.run("game.player.inv=0;game.items=['settle'];game.land();game.jump();keys.w=true;pointer.down=true");
   h.click('debug-open');
   const snapshot = h.run('JSON.stringify({time:game.time,player:game.player,fields:game.room.fields,spawn:game.spawnTimer})');
@@ -237,20 +236,6 @@ test('Debug launches Boss Practice, closes into that mode, and shows Boss-specif
   assert.equal(h.run('game.mode'), 'bossPractice');
 });
 
-test('network test stays behind the Debug lock and explains unavailable peer transport without entering combat', () => {
-  const h = harness();
-  h.click('debug-open');
-  assert.equal(h.el('debug-network-host'), null, 'network controls are not rendered before unlock');
-  h.unlock('voiddebug');
-  assert.ok(h.el('debug-network-host'));
-  assert.ok(h.el('debug-network-room'));
-  assert.ok(h.el('debug-network-join'));
-  h.click('debug-network-join');
-  assert.match(h.el('debug-network-feedback').textContent, /room code/i);
-  h.click('debug-network-host');
-  assert.equal(h.run('game.mode'), 'debug', 'missing PeerJS does not start a broken practice session');
-  assert.match(h.el('debug-network-feedback').textContent, /unavailable/i);
-});
 test('guide shows all enemies, live stats, all six items, every supported synergy and all Boss portraits', () => {
   const h = harness();
   h.click('debug-open');
@@ -285,7 +270,7 @@ test('guide shows all enemies, live stats, all six items, every supported synerg
 });
 test('Escape and native cancel close the modal; tutorial timing and death screens are preserved', () => {
   const h = harness();
-  h.click('start');
+  h.click('tutorial');
   assert.equal(h.run('game.mode'), 'tutorialIntro');
   h.click('debug-open');
   h.listeners.keydown({
@@ -313,7 +298,6 @@ test('Escape and native cancel close the modal; tutorial timing and death screen
 test('Player tab shows the character, base abilities and live read-only status without mutating play', () => {
   const h = harness();
   h.click('start');
-  h.click('skip');
   h.run("game.chapter=2;game.setupChapter();game.player.hp=3;game.player.jumpCd=.75;game.player.inv=.22;");
   const snapshot = h.run('JSON.stringify({time:game.time,chapter:game.chapter,player:game.player,room:game.room,items:game.items})');
   h.click('debug-open');
@@ -366,13 +350,12 @@ test('guide and shipped UI stay English and new script assets are present', () =
   assert.ok(html.includes('aria-labelledby="debug-title"'));
   assert.ok(!html.includes('id="interact"'));
   assert.ok(!/E: SUPPLY|<kbd>E<|E to interact/.test(html));
-  assert.ok(html.includes('debug.js?v=48'));
-  assert.ok(html.indexOf('debug.js?v=48') < html.indexOf('game.js?v=48'));
+  assert.ok(html.includes('debug.js?v=49'));
+  assert.ok(html.indexOf('debug.js?v=49') < html.indexOf('game.js?v=49'));
 });
 test('in-arena HUD, cooldown ring and touch readiness agree; pause holds details and Q does nothing', () => {
   const h = harness();
   h.click('start');
-  h.click('skip');
   h.run("game.items=['pull','chain'];game.spawnTimer=999;game.player.inv=0;game.player.jumpCd=.75;hud();draw();");
   assert.ok(h.el('health').textContent.includes('♥'));
   assert.equal(h.el('equipped').textContent, '◎  ✴');
@@ -432,14 +415,13 @@ test('HTML contains in-stage vitals and menus with no external combat sidebar or
 test('Updates shows the loaded release and ordered rollback milestones without changing the run', () => {
   const h = harness();
   h.click('start');
-  h.click('skip');
   h.click('debug-open');
   assert.equal(h.el('debug-tab-updates'), null, 'history stays behind the existing lock');
   h.unlock('voiddebug');
   const snapshot = h.run('JSON.stringify({mode:game.mode,time:game.time,player:game.player,room:game.room,items:game.items})');
   h.click('debug-tab-updates');
   const html = h.el('debug-body').innerHTML;
-  for (const value of ['LOADED VERSION', '<h3>0.4.0</h3>', 'Build 48', 'CURRENT', 'Boss Practice', 'Player stays visible after boss defeat', 'Landing-driven item builds', 'device playtest pending']) assert.ok(html.includes(value), value);
+  for (const value of ['LOADED VERSION', '<h3>0.5.0</h3>', 'Build 49', 'CURRENT', 'Boss Practice', 'Player stays visible after boss defeat', 'Landing-driven item builds', 'device playtest pending']) assert.ok(html.includes(value), value);
   assert.ok(html.indexOf('v31 ·') < html.indexOf('v30 ·'));
   assert.ok(!html.includes('appgver_'));
   assert.ok(!html.includes('debug-wave-'));
@@ -450,7 +432,7 @@ test('Updates shows the loaded release and ordered rollback milestones without c
   assert.ok(h.el('debug-wave-0'));
   h.click('debug-close');
   assert.equal(h.run('game.mode'), 'play');
-  const changed = fs.readFileSync('dist/releases.js', 'utf8').replace('"currentVersion": 48', '"currentVersion": 99');
+  const changed = fs.readFileSync('dist/releases.js', 'utf8').replace('"currentVersion": 49', '"currentVersion": 99');
   const oldTab = harness(undefined, {sources: {'releases.js': changed}});
   oldTab.click('debug-open');
   oldTab.unlock('voiddebug');
