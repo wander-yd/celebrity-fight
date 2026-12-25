@@ -296,7 +296,7 @@ function createDebugCodex({
   function render(focusId) {
     dialog.dataset.tab = unlocked ? tab : 'locked';
     if (!unlocked) {
-      body.innerHTML = '<div class="debug-lock"><div class="codex-eyebrow">LOCAL DEBUG ACCESS</div><h3>Unlock the test bench.</h3><p>Enter the debug password. The window pauses combat while you browse.</p><form id="debug-unlock-form"><label for="debug-password">Password</label><div class="debug-passwordrow"><input id="debug-password" type="password" autocomplete="off" maxlength="64" required><button type="submit">Unlock ↗</button></div><p id="debug-error" role="alert" aria-live="polite"></p></form><p class="codex-note">Browser-local convenience lock. Unlock lasts until this page reloads.</p></div>';
+      body.innerHTML = '<div class="debug-lock"><form id="debug-unlock-form"><label for="debug-password">Password</label><div class="debug-passwordrow"><input id="debug-password" type="password" autocomplete="off" maxlength="64" required><button type="submit">Unlock ↗</button></div><p id="debug-error" role="alert" aria-live="polite"></p></form></div>';
       document.getElementById('debug-unlock-form').onsubmit = e => {
         e.preventDefault();
         const input = document.getElementById('debug-password');

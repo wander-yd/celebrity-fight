@@ -350,8 +350,8 @@ test('guide and shipped UI stay English and new script assets are present', () =
   assert.ok(html.includes('aria-labelledby="debug-title"'));
   assert.ok(!html.includes('id="interact"'));
   assert.ok(!/E: SUPPLY|<kbd>E<|E to interact/.test(html));
-  assert.ok(html.includes('debug.js?v=49'));
-  assert.ok(html.indexOf('debug.js?v=49') < html.indexOf('game.js?v=49'));
+  assert.ok(html.includes('debug.js?v=50'));
+  assert.ok(html.indexOf('debug.js?v=50') < html.indexOf('game.js?v=50'));
 });
 test('in-arena HUD, cooldown ring and touch readiness agree; pause holds details and Q does nothing', () => {
   const h = harness();
@@ -372,7 +372,7 @@ test('in-arena HUD, cooldown ring and touch readiness agree; pause holds details
   assert.equal(h.run('typeof game.tariff'), 'undefined');
   h.click('pause');
   const paused = h.el('overlay').innerHTML;
-  for (const text of ['Score', 'YOUR BUILD', 'Seizure Order', 'Default Cascade', 'sound', 'restart']) assert.ok(paused.includes(text), text);
+  for (const text of ['Score', 'Your build', 'Seizure Order', 'Default Cascade', 'sound', 'restart']) assert.ok(paused.includes(text), text);
   h.click('sound');
   h.click('resume');
   assert.equal(h.run('game.mode'), 'play');
@@ -421,18 +421,18 @@ test('Updates shows the loaded release and ordered rollback milestones without c
   const snapshot = h.run('JSON.stringify({mode:game.mode,time:game.time,player:game.player,room:game.room,items:game.items})');
   h.click('debug-tab-updates');
   const html = h.el('debug-body').innerHTML;
-  for (const value of ['LOADED VERSION', '<h3>0.5.0</h3>', 'Build 49', 'CURRENT', 'Boss Practice', 'Player stays visible after boss defeat', 'Landing-driven item builds', 'device playtest pending']) assert.ok(html.includes(value), value);
+  for (const value of ['LOADED VERSION', '<h3>0.5.1</h3>', 'Build 50', 'CURRENT', 'Boss Practice', 'Player stays visible after boss defeat', 'Landing-driven item builds', 'device playtest pending']) assert.ok(html.includes(value), value);
   assert.ok(html.indexOf('v31 ·') < html.indexOf('v30 ·'));
   assert.ok(!html.includes('appgver_'));
   assert.ok(!html.includes('debug-wave-'));
   assert.equal(h.el('debug-tab-updates').getAttribute('aria-pressed'), 'true');
-  h.run("assert.equal(VoidReleases.entries[0].version,VoidReleases.currentVersion);for(let i=1;i<VoidReleases.entries.length;i++){const entry=VoidReleases.entries[i];assert.ok(entry.version<VoidReleases.entries[i-1].version);assert.match(entry.commitSha,/^[a-f0-9]{40}$/);assert.ok(entry.savedVersionId.startsWith(VoidReleases.projectId+'~appgver_'));}");
+  h.run("assert.equal(VoidReleases.entries[0].version,VoidReleases.currentVersion);for(let i=1;i<VoidReleases.entries.length;i++){const entry=VoidReleases.entries[i];assert.ok(entry.version<VoidReleases.entries[i-1].version);assert.match(entry.commitSha,/^[a-f0-9]{40}$/);if(entry.version<49)/* 49 onward publishes from GitHub, without a Sites version ID */assert.ok(entry.savedVersionId.startsWith(VoidReleases.projectId+'~appgver_'));}");
   assert.equal(h.run('JSON.stringify({mode:game.mode,time:game.time,player:game.player,room:game.room,items:game.items})'), snapshot);
   h.click('debug-tab-debug');
   assert.ok(h.el('debug-wave-0'));
   h.click('debug-close');
   assert.equal(h.run('game.mode'), 'play');
-  const changed = fs.readFileSync('dist/releases.js', 'utf8').replace('"currentVersion": 49', '"currentVersion": 99');
+  const changed = fs.readFileSync('dist/releases.js', 'utf8').replace('"currentVersion": 50', '"currentVersion": 99');
   const oldTab = harness(undefined, {sources: {'releases.js': changed}});
   oldTab.click('debug-open');
   oldTab.unlock('voiddebug');

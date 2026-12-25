@@ -19,6 +19,8 @@ function tone(f = 250, d = .07, type = 'triangle', v = .025) {
     o.stop(audio.currentTime + d);
   } catch (e) {}
 }
+// Display spelling only; the simulation keeps its original identifiers.
+const bossName = theme => theme.name === 'xijinping' ? 'XI JINPING' : theme.name;
 function uiIcon(name) {
   const paths = {
     "play": "<path d=\"M8 5v14l11-7z\" fill=\"currentColor\" stroke=\"none\"/>",
@@ -32,7 +34,7 @@ function uiIcon(name) {
 }
 function updateSoundButton() {
   const control = document.getElementById('sound');
-  control.innerHTML = uiIcon(sound ? 'volume' : 'mute');
+  control.innerHTML = uiIcon(sound ? 'volume' : 'mute') + (sound ? ' SOUND ON' : ' SOUND OFF');
   control.setAttribute('aria-label', sound ? 'Mute sound' : 'Unmute sound');
   control.setAttribute('title', sound ? 'Mute sound' : 'Unmute sound');
   control.setAttribute('aria-pressed', String(sound));
@@ -41,7 +43,7 @@ function show(html) {
   overlay.dataset.mode = game.mode;
   // Codex pauses the game, which an online room cannot do.
   const codex = !networkTest.isActive && !(game.mode === 'menu' && menuPage === 'lobby');
-  overlay.innerHTML = html + (codex ? '<div class="overlay-tools"><button type="button" class="small" id="menu-codex">DEBUG / CODEX</button></div>' : '');
+  overlay.innerHTML = html + (codex ? '<div class="overlay-tools"><button type="button" class="small" id="menu-codex">Debug and guide</button></div>' : '');
   if (codex) document.getElementById('menu-codex').onclick = () => debugPanel.open();
   overlay.classList.remove('hidden');
   updateControlHints();
@@ -76,13 +78,13 @@ function updateLobby(state) {
 }
 function showMenu() {
   if (menuPage === 'multiplayer') {
-    show('<div class="tag">ONLINE · ONE ON ONE</div><h2>Multiplayer</h2><p>Each player uses their own device. The host plays the Boss and the friend who joins plays the Hunter.</p><p id="menu-notice" class="menu-notice" role="alert"></p><div class="menu-list"><button class="primary" id="host-room">HOST A ROOM</button><button class="primary" id="join-room">JOIN A ROOM</button><button class="small" id="menu-back">BACK</button></div>');
+    show('<h2>Multiplayer</h2><p>Each player uses their own device. The host plays the Boss and the friend who joins plays the Hunter.</p><p id="menu-notice" class="menu-notice" role="alert"></p><div class="menu-list"><button class="primary" id="host-room">HOST A ROOM</button><button class="small" id="join-room">JOIN A ROOM</button><button class="small" id="menu-back">BACK</button></div>');
     document.getElementById('menu-notice').textContent = menuNotice;
     menuButton('host-room', () => { openMenu('lobby'); networkTest.host(); });
     menuButton('join-room', () => openMenu('join'));
     menuButton('menu-back', () => openMenu('main'));
   } else if (menuPage === 'join') {
-    show('<div class="tag">PLAY THE HUNTER</div><h2>Join a room</h2><form id="join-form" class="join-form"><label for="join-code">Room code</label><input id="join-code" class="room-code" type="text" maxlength="9" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="ABCDE"><p id="lobby-status" class="menu-notice" role="alert"></p><button type="submit" class="primary">JOIN</button></form><button class="small menu-single" id="menu-back">BACK</button>');
+    show('<h2>Join a room</h2><p>You play the Hunter.</p><form id="join-form" class="join-form"><label for="join-code">Room code</label><input id="join-code" class="room-code" type="text" maxlength="9" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="ABCDE"><p id="lobby-status" class="menu-notice" role="alert"></p><button type="submit" class="primary">JOIN</button></form><button class="small menu-single" id="menu-back">BACK</button>');
     document.getElementById('join-form').onsubmit = e => {
       e.preventDefault();
       if (networkTest.join(document.getElementById('join-code').value)) openMenu('lobby');
@@ -91,7 +93,7 @@ function showMenu() {
     document.getElementById('join-code').focus();
   } else if (menuPage === 'lobby') {
     const joining = networkTest.isClient;
-    show(joining ? '<h2>Joining</h2><p id="lobby-status" role="status"></p><button class="small menu-single" id="lobby-cancel">CANCEL</button>' : '<div class="tag">PLAY THE BOSS</div><h2>Your room</h2><p>Your friend opens the game, then chooses Multiplayer → Join a room.</p><output id="lobby-code" class="room-code"></output><p id="lobby-status" role="status"></p><div class="menu-list"><button class="primary" id="lobby-copy" hidden>COPY CODE</button><button class="small" id="lobby-cancel">CANCEL</button></div>');
+    show(joining ? '<h2>Joining</h2><p id="lobby-status" role="status"></p><button class="small menu-single" id="lobby-cancel">CANCEL</button>' : '<h2>Your room</h2><p>You play the Boss. Your friend opens the game, then chooses Multiplayer → Join a room.</p><output id="lobby-code" class="room-code"></output><p id="lobby-status" role="status"></p><div class="menu-list"><button class="primary" id="lobby-copy" hidden>COPY CODE</button><button class="small" id="lobby-cancel">CANCEL</button></div>');
     updateLobby(lobbyState);
     menuButton('lobby-cancel', () => networkTest.leave());
     if (!joining) document.getElementById('lobby-copy').onclick = async () => {
@@ -101,7 +103,7 @@ function showMenu() {
       if (status) status.textContent = done ? 'Code copied. Send it to your friend.' : 'Could not copy. Read the code out instead.';
     };
   } else {
-    show('<h2>THE DONALD</h2><div class="menu-list"><button class="primary" id="tutorial">TUTORIAL</button><button class="primary" id="start">SINGLE PLAYER</button><button class="primary" id="multiplayer">MULTIPLAYER</button></div><div class="hint" id="control-hint"></div>');
+    show('<h2 class="menu-title"><span>The</span>Donald</h2><div class="menu-list"><button class="small" id="tutorial">TUTORIAL</button><button class="primary" id="start">SINGLE PLAYER</button><button class="small" id="multiplayer">MULTIPLAYER</button></div><ul class="key-hints" id="control-hint">' + keyHints() + '</ul>');
     button('tutorial', () => {
       game.taught = false;
       game.start();
@@ -113,7 +115,7 @@ function showMenu() {
 function showDuelResult() {
   const won = game.duel.winner === networkTest.role,
     host = networkTest.role === 'boss';
-  show('<div class="tag">' + (game.duel.winner === 'boss' ? 'THE BOSS WINS' : 'THE HUNTER WINS') + '</div><h2>' + (won ? 'You win.' : 'You lose.') + '</h2>' + (host ? '' : '<p>Waiting for the host to start another match.</p>') + '<div class="menu-list">' + (host ? '<button class="primary" id="rematch">PLAY AGAIN</button>' : '') + '<button class="small" id="duel-leave">LEAVE</button></div>');
+  show('<h2>' + (won ? 'You win.' : 'You lose.') + '</h2><p>' + (game.duel.winner === 'boss' ? 'The Boss wins the match.' : 'The Hunter wins the match.') + '</p>' + (host ? '' : '<p>Waiting for the host to start another match.</p>') + '<div class="menu-list">' + (host ? '<button class="primary" id="rematch">PLAY AGAIN</button>' : '') + '<button class="small" id="duel-leave">LEAVE</button></div>');
   if (host) button('rematch', () => game.startDuel());
   menuButton('duel-leave', () => networkTest.leave());
 }
@@ -121,6 +123,7 @@ function syncOverlay() {
   const view = game.mode === 'menu' ? 'menu:' + menuPage : game.duel?.winner ? 'duel:' + game.duel.winner : game.mode;
   if (lastView === view) return;
   lastView = view;
+  document.getElementById('game-stage').dataset.screen = game.mode === 'menu' ? 'menu' : 'arena';
   frameClock.reset();
   updateTutorialInstruction();
   fitArena();
@@ -138,14 +141,15 @@ function syncOverlay() {
   if (game.mode === 'menu') {
     showMenu();
   } else if (game.mode === 'tutorialIntro') {
-    show('<h2>Jump. Land. Swing.</h2><p>Jump near the shield → land → swing.</p><button class="primary" id="practice">PRACTICE</button><button class="small tutorials" id="skip">SKIP</button>');
+    show('<h2>Jump. Land. Swing.</h2><p>Jump near the shield → land → swing.</p><div class="menu-list"><button class="primary" id="practice">PRACTICE</button><button class="small" id="skip">SKIP</button></div>');
     button('practice', () => game.practice());
     button('skip', () => game.skipLesson());
   } else if (game.mode === 'tutorialDone') {
-    show('<h2>Practice complete</h2><button class="primary icon-button" id="lessonDone" aria-label="Play" title="Play">' + uiIcon('play') + '</button>');
+    show('<h2>Practice complete</h2><button class="primary icon-button" id="lessonDone" aria-label="Play" title="Play">' + uiIcon('play') + ' PLAY</button>');
     button('lessonDone', () => game.newRun());
   } else if (game.mode === 'paused') {
-    show('<div class="pause-primary"><div class="tag">ARENA PAUSED</div><button class="primary" id="resume" aria-label="Resume" title="Resume">RESUME</button></div><p class="pause-summary">Level ' + game.chapter + ' / 3 · Score ' + game.score + ' · ' + Math.floor(game.time) + ' seconds</p><details class="pause-section" id="pause-controls"><summary>Controls &amp; help</summary><p id="controls-help-text"></p></details><details class="pause-section" id="pause-build"><summary>Your build · ' + game.items.length + ' items</summary><div class="pause-build"><b>YOUR BUILD · DOLLAR STACK</b>' + buildDetails() + '</div></details><div class="pause-settings"><button class="small icon-button" id="sound" aria-label="Mute sound" title="Mute sound"></button><button class="small restart-button" id="restart" aria-label="Restart run" title="Restart run">' + uiIcon('restart') + ' RESTART</button></div>');
+    show('<div class="pause-primary"><h2>Paused</h2><button class="primary" id="resume" aria-label="Resume" title="Resume">RESUME</button></div><p class="pause-summary">Level ' + game.chapter + ' / 3 · Score ' + game.score + ' · ' + Math.floor(game.time) + ' seconds</p><details class="pause-section" id="pause-controls"><summary>Controls &amp; help</summary><p id="controls-help-text"></p></details><details class="pause-section" id="pause-build"><summary>Your build · ' + game.items.length + ' upgrades</summary><div class="pause-build">' + buildDetails() + '</div></details><div class="pause-settings"><button class="small icon-button" id="sound" aria-label="Mute sound" title="Mute sound"></button><button class="small restart-button" id="restart" aria-label="Restart run" title="Restart run">' + uiIcon('restart') + ' RESTART</button><button class="small" id="to-menu">MENU</button></div>');
+    menuButton('to-menu', returnToMenu);
     button('resume', () => game.pause());
     button('restart', () => game.newRun());
     document.getElementById('resume').focus();
@@ -156,22 +160,25 @@ function syncOverlay() {
       tone(500);
     };
   } else if (game.mode === 'upgrade') {
-    show('<div class="tag">LEVEL ' + game.chapter + ' CLEARED · ALL MINIONS CLEARED</div><h2>Build a<br><em>better bad idea.</em></h2><p>Health kit collected. Choose your next upgrade.<br>Next: ' + THEMES[game.chapter].name + '</p><div class="choices">' + game.offer.map((u, i) => {
+    show('<h2>Build a <em>better bad idea.</em></h2><p>Level ' + game.chapter + ' cleared. Pick one upgrade. Next Boss: ' + bossName(THEMES[game.chapter]) + '</p><div class="choices">' + game.offer.map((u, i) => {
       const partner = game.items.find(id => synergy(id, u.id));
       return '<button class="choice" id="pick' + i + '"><span>' + u.icon + '</span><b>' + u.name + '</b><small class="choice-action">' + itemAction(u.id) + '</small><small class="choice-detail">' + u.desc + '</small>' + (partner ? '<small class="synergy">SYNERGY WITH ' + UPGRADES.find(x => x.id === partner).name + ': ' + synergy(partner, u.id) + '</small>' : '') + '</button>';
     }).join('') + '</div>');
     if (game.offer.length === 0) {
-      show('<div class="tag">ALL UPGRADES COLLECTED</div><h2>Build complete.</h2><p>Health kit collected. Continue to ' + THEMES[game.chapter].name + '.</p><button class="primary" id="buildContinue">NEXT LEVEL ↗</button>');
+      show('<h2>Build complete.</h2><p>You own every upgrade. Next Boss: ' + bossName(THEMES[game.chapter]) + '.</p><button class="primary" id="buildContinue">NEXT LEVEL ↗</button>');
       button('buildContinue', () => game.takeOffer(0));
     } else game.offer.forEach((_, i) => button('pick' + i, () => game.takeOffer(i)));
   } else if (['dead', 'win'].includes(game.mode)) {
     const win = game.mode === 'win';
-    show('<div class="tag">' + (win ? 'THREE BOSSES. NO LOOSE ENDS.' : 'CAMPAIGN ENDED') + '</div><h2>' + (win ? 'Victory.<br><em>At what cost?</em>' : 'Dropped<br><em>the cash.</em>') + '</h2><p>' + (win ? 'All three bosses and their surviving minions are defeated.<br>' : '') + 'Score ' + game.score + ' · ' + Math.floor(game.time) + ' seconds</p><button class="primary restart-button" id="again" aria-label="Restart run" title="Restart run">' + uiIcon('restart') + ' RESTART</button>');
+    const { best, beaten } = recordBest(),
+      stats = [['Score', game.score], ['Time', Math.floor(game.time) + 's'], ['Level', game.chapter + ' / ' + THEMES.length], [beaten ? 'New best!' : 'Best', best]];
+    show('<h2>' + (win ? 'Victory. <em>At what cost?</em>' : 'Dropped <em>the cash.</em>') + '</h2>' + (win ? '<p>All three Bosses are defeated.</p>' : '') + '<dl class="result-stats">' + stats.map(([name, value], i) => '<div' + (i === 3 && beaten ? ' class="result-best"' : '') + '><dt>' + name + '</dt><dd>' + value + '</dd></div>').join('') + '</dl><div class="menu-list"><button class="primary restart-button" id="again" aria-label="Restart run" title="Restart run">' + uiIcon('restart') + ' RESTART</button><button class="small" id="to-menu">MENU</button></div>');
+    menuButton('to-menu', returnToMenu);
     button('again', () => game.newRun());
   }
 }
 function buildDetails() {
-  return '<p class="builddesc">' + controlDescription() + '</p>' + game.items.map(id => {
+  return game.items.map(id => {
     const u = UPGRADES.find(u => u.id === id);
     return '<div class="pause-item"><b>' + u.icon + ' ' + u.name + '</b><p>' + u.desc + '</p></div>';
   }).join('') + (game.items.length === 2 && synergy(...game.items) ? '<p class="buildsynergy">SYNERGY: ' + synergy(...game.items) + '</p>' : '') + (game.items.length ? '' : '<p>No upgrades selected yet.</p>');
@@ -183,21 +190,25 @@ function setHudText(id, value) {
 function hud() {
   const p = game.player,
     boss = game.boss;
+  const tutorial = ['tutorialIntro', 'tutorial', 'tutorialSuccess', 'tutorialDone'].includes(game.mode);
   document.getElementById('debug-status').hidden = !game.debugInvincible;
-  document.getElementById('health').style.color = heartFlash > 0 ? '#fff3dd' : '#ff957a';
+  document.getElementById('health').style.color = heartFlash > 0 ? '#fff3dd' : '#ff6a61';
   const equipped = game.items.map(id => UPGRADES.find(u => u.id === id));
-  setHudText('equipped', networkTest.role === 'boss' ? 'HUNTER HEALTH' : equipped.length ? equipped.map(u => u.icon).join('  ') : 'DOLLAR STACK');
+  setHudText('equipped', networkTest.role === 'boss' ? 'HUNTER HEALTH' : equipped.length ? equipped.map(u => u.icon).join('  ') : '');
   document.getElementById('equipped').title = equipped.map(u => u.name).join(', ');
   setHudText('health', game.debugInvincible ? '∞ HEARTS' : '♥ '.repeat(Math.max(0, p.hp)) + '♡ '.repeat(Math.max(0, p.maxhp - p.hp)));
-  setHudText('chapter-label', game.duel ? 'ONLINE MATCH' : game.mode === 'bossPractice' ? 'BOSS PRACTICE' : '0' + game.chapter + ' / ' + game.theme.name);
-  setHudText('wave-label', game.duel ? networkTest.isClient ? 'YOU ARE THE HUNTER' : 'YOU ARE THE BOSS' : game.mode === 'bossPractice' ? 'TRAINING HUNTER' : game.mode === 'reward' ? 'ARENA CLEAR' : boss ? 'MINIONS ' + game.remaining() : 'WAVE ' + game.spawned + ' / ' + game.waveTotal);
-  setHudText('boss-label', game.duel ? boss.name : game.mode === 'bossPractice' ? 'Khamenei · Volley: click / Strike: SPACE' : game.mode === 'reward' ? 'Collect health → choose an upgrade → next arena' : boss ? boss.dead ? 'BOSS DOWN · ENEMIES LEFT: ' + game.remaining() : boss.name + (boss.hp < boss.maxhp * .5 ? ' / ENRAGED' : '') : 'CLEAR THE WAVE TO FACE THE BOSS');
+  setHudText('chapter-label', tutorial ? '' : game.duel ? 'ONLINE MATCH' : game.mode === 'bossPractice' ? 'BOSS PRACTICE' : 'LEVEL ' + game.chapter + ' / ' + THEMES.length);
+  setHudText('wave-label', tutorial ? '' : game.duel ? networkTest.isClient ? 'YOU ARE THE HUNTER' : 'YOU ARE THE BOSS' : game.mode === 'bossPractice' ? 'TRAINING HUNTER' : game.mode === 'reward' ? '' : boss ? 'MINIONS ' + game.remaining() : 'ENEMIES ' + game.spawned + ' / ' + game.waveTotal);
+  setHudText('boss-label', game.duel ? boss.name : game.mode === 'bossPractice' ? 'Khamenei · Volley: click / Strike: SPACE' : game.mode === 'reward' ? 'ARENA CLEAR' : boss ? boss.dead ? 'BOSS DOWN · ENEMIES LEFT: ' + game.remaining() : bossName(game.theme) + (boss.hp < boss.maxhp * .5 ? ' / ENRAGED' : '') : tutorial ? 'PRACTICE' : 'NEXT: ' + bossName(game.theme));
   const meter = document.getElementById('boss-meter'),
-    percent = boss ? Math.max(0, boss.hp / boss.maxhp * 100) : 0;
-  meter.hidden = !boss || boss.dead;
+    // Before the Boss arrives, the same bar fills as the wave spawns.
+    percent = boss ? Math.max(0, boss.hp / boss.maxhp * 100) : game.spawned / game.waveTotal * 100;
+  meter.hidden = boss ? boss.dead : tutorial || game.mode === 'reward';
+  meter.setAttribute('aria-label', boss ? 'Boss health' : 'Wave progress');
   meter.setAttribute('aria-valuenow', String(Math.round(percent)));
   document.getElementById('boss-fill').style.width = percent + '%';
-  document.getElementById('boss-fill').style.background = game.theme.accent;
+  document.getElementById('boss-fill').style.background = boss ? '#d93a3f' : '#ffd15c';
+  updateBossIntro();
   setHudText('jumptext', p.jumpCd > 0 ? 'Jump ready in ' + p.jumpCd.toFixed(1) + ' seconds' : 'Jump ready');
   const jump = document.getElementById('jump');
   const practice = game.mode === 'bossPractice' && !networkTest.isClient,
@@ -207,21 +218,62 @@ function hud() {
   if (jump.textContent !== (practice ? 'STRIKE' : 'JUMP')) jump.textContent = practice ? 'STRIKE' : 'JUMP';
   jump.style.opacity = jumpCd > 0 ? '.65' : '1';
   const charge = Math.round((1 - clamp(jumpCd / jumpReady, 0, 1)) * 100);
-  jump.style.background = `linear-gradient(#213529,#213529) padding-box, conic-gradient(#d9fb76 ${charge}%,#45513d 0) border-box`;
+  jump.style.background = `linear-gradient(#1b2b4a,#1b2b4a) padding-box, conic-gradient(#d9fb76 ${charge}%,#45513d 0) border-box`;
   jump.setAttribute('aria-label', practice ? jumpCd > 0 ? 'Missile strike ready in ' + jumpCd.toFixed(1) + ' seconds' : 'Missile strike ready' : p.jumpCd > 0 ? 'Jump ready in ' + p.jumpCd.toFixed(1) + ' seconds' : 'Jump ready');
   const attack = document.getElementById('attack');
   if (attack.textContent !== (practice ? 'VOLLEY' : 'ATTACK')) attack.textContent = practice ? 'VOLLEY' : 'ATTACK';
   attack.style.opacity = practice && attackCd > 0 ? '.65' : '1';
-  attack.style.background = practice ? `linear-gradient(#213529,#213529) padding-box, conic-gradient(#d9fb76 ${Math.round((1 - clamp(attackCd / 1.5, 0, 1)) * 100)}%,#45513d 0) border-box` : '';
+  attack.style.background = practice ? `linear-gradient(#571c25,#571c25) padding-box, conic-gradient(#d9fb76 ${Math.round((1 - clamp(attackCd / 1.5, 0, 1)) * 100)}%,#45513d 0) border-box` : '';
   attack.setAttribute('aria-label', practice ? attackCd > 0 ? 'Volley ready in ' + attackCd.toFixed(1) + ' seconds' : 'Fire radial volley' : 'Hold Attack; drag to aim');
   updateTutorialInstruction();
   const message = document.getElementById('arena-message');
   const countdown = game.duel && !game.duel.winner ? Math.ceil(game.duel.countdown) : 0;
-  message.hidden = !(countdown || game.messageTime > 0 && ['play', 'bossPractice'].includes(game.mode));
+  message.hidden = !(countdown || game.messageTime > 0 && ['play', 'bossPractice'].includes(game.mode) && !introShown());
   if (!message.hidden) setHudText('arena-message', countdown ? 'FIGHT IN ' + countdown : game.message);
   const prompt = document.getElementById('arena-prompt');
   prompt.hidden = game.mode !== 'reward';
   if (!prompt.hidden) setHudText('arena-prompt', game.prompt());
+}
+// A new campaign Boss gets a short entrance strip during its opening grace. It never pauses play.
+let introBoss = null,
+  introUntil = 0;
+function introShown() {
+  return !document.getElementById('boss-intro').hidden;
+}
+function updateBossIntro() {
+  const el = document.getElementById('boss-intro'),
+    boss = game.mode === 'play' && !game.duel ? game.boss : null;
+  if (boss && boss.id !== introBoss && !boss.dead) {
+    introBoss = boss.id;
+    introUntil = game.time + 2.4;
+    setHudText('boss-intro-name', bossName(game.theme));
+    setHudText('boss-intro-title', game.theme.subtitle);
+    VoidScene.drawPortrait(document.getElementById('boss-intro-art'), game.chapter);
+  }
+  el.hidden = !boss || boss.dead || boss.id !== introBoss || game.time >= introUntil;
+}
+// Best score stays in this browser. Infinite-heart test runs do not count.
+function recordBest() {
+  let best = 0;
+  try { best = Number(window.localStorage.getItem('void-arena-best')) || 0; } catch (_) {}
+  const beaten = !game.debugInvincible && game.score > best;
+  if (beaten) {
+    best = game.score;
+    try { window.localStorage.setItem('void-arena-best', String(best)); } catch (_) {}
+  }
+  return { best, beaten };
+}
+function returnToMenu() {
+  game.newRun();
+  game.mode = 'menu';
+  openMenu('main');
+  hud();
+}
+function keyHints() {
+  const keys = inputMode === 'touch'
+    ? [['LEFT SIDE', 'move'], ['ATTACK', 'hold or drag'], ['JUMP', 'dodge and stomp']]
+    : [['WASD', 'move'], ['CLICK', 'attack'], ['SPACE', 'jump'], ['P', 'pause']];
+  return keys.map(([key, use]) => '<li><kbd>' + key + '</kbd>' + use + '</li>').join('');
 }
 function itemAction(id) {
   return {
@@ -289,10 +341,10 @@ function controlDescription() {
   return inputMode === 'touch' ? 'Left stick: move · Hold ATTACK: auto aim · Drag ATTACK: manual aim · JUMP: jump' : 'WASD / arrows: move · Mouse: aim + hold click to attack · SPACE: jump · P / ESC: pause';
 }
 function updateControlHints() {
-  for (const id of ['control-hint', 'controls-help-text']) {
-    const el = document.getElementById(id);
-    if (el) el.textContent = controlDescription() + (id === 'controls-help-text' ? '. After a Boss, walk into the health kit to heal and choose an upgrade.' : '');
-  }
+  const help = document.getElementById('controls-help-text'),
+    hint = document.getElementById('control-hint');
+  if (help) help.textContent = controlDescription() + '. After a Boss, walk into the health kit to heal and choose an upgrade.';
+  if (hint) hint.innerHTML = keyHints();
   canvas.setAttribute('aria-label', controlDescription());
   updateTutorialInstruction();
 }

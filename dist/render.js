@@ -251,22 +251,24 @@ function downwardCash(origin, height = 0) {
   ellipse(left + 3, 9, 6, 4, '#ffa45f');
   ctx.restore();
 }
-function drawMob(e, paint = ctx, chapter = game.chapter) {
+function drawMob(e, paint = ctx, chapter = game.chapter, overlayOnly = false) {
   const ctx = paint,
     ellipse = (...args) => ellipseOn(ctx, ...args),
     text = (...args) => textOn(ctx, ...args);
   ctx.save();
   ctx.translate(e.x, e.y);
-  ellipse(0, e.r * .65, e.r * .9, e.r * .35, '#0005');
+  if (!overlayOnly) ellipse(0, e.r * .65, e.r * .9, e.r * .35, '#0005');
   ctx.translate(0, Math.sin(e.age * 7) * 2);
   const color = e.flash > 0 ? '#fffbe2' : e.color;
   if (e.type === 'charger') {
-    ctx.fillStyle = color;
-    ctx.beginPath();
-    ctx.moveTo(0, -24);
-    ctx.lineTo(24, 15);
-    ctx.lineTo(-24, 15);
-    ctx.fill();
+    if (!overlayOnly) {
+      ctx.fillStyle = color;
+      ctx.beginPath();
+      ctx.moveTo(0, -24);
+      ctx.lineTo(24, 15);
+      ctx.lineTo(-24, 15);
+      ctx.fill();
+    }
     if (e.t < .5 && e.charge <= 0) {
       ctx.save();
       ctx.rotate(e.face);
@@ -281,7 +283,7 @@ function drawMob(e, paint = ctx, chapter = game.chapter) {
       ctx.stroke();
       ctx.restore();
     }
-  } else if (e.type === 'turret') {
+  } else if (e.type === 'turret' && !overlayOnly) {
     ctx.fillStyle = '#685779';
     ctx.fillRect(-23, 5, 46, 13);
     ellipse(0, -4, 19, 19, color);
@@ -290,7 +292,7 @@ function drawMob(e, paint = ctx, chapter = game.chapter) {
     ctx.fillStyle = '#e5cbfa';
     ctx.fillRect(0, -5, 29, 10);
     ctx.restore();
-  } else {
+  } else if (!overlayOnly) {
     ellipse(0, -3, e.r, e.r, color);
     ctx.fillStyle = color;
     ctx.fillRect(-e.r, -21, 7, 16);
@@ -306,9 +308,11 @@ function drawMob(e, paint = ctx, chapter = game.chapter) {
       ctx.stroke();
     }
   }
-  ellipse(-e.r * .36, -7, 4, 5, '#30253a');
-  ellipse(e.r * .36, -7, 4, 5, '#30253a');
-  if (chapter === 3 && e.type === 'shooter') {
+  if (!overlayOnly) {
+    ellipse(-e.r * .36, -7, 4, 5, '#30253a');
+    ellipse(e.r * .36, -7, 4, 5, '#30253a');
+  }
+  if (!overlayOnly && chapter === 3 && e.type === 'shooter') {
     ctx.strokeStyle = '#dbc2e0';
     ctx.lineWidth = 3;
     for (const k of [-1, 1]) {
@@ -319,7 +323,7 @@ function drawMob(e, paint = ctx, chapter = game.chapter) {
       ellipse(k * 30, -18, 12, 3, '#dbc2e0');
     }
   }
-  if (e.type === 'shield' && e.broken <= 0) {
+  if (!overlayOnly && e.type === 'shield' && e.broken <= 0) {
     ctx.strokeStyle = '#b1eef5';
     ctx.lineWidth = 7;
     ctx.beginPath();
@@ -337,7 +341,7 @@ function drawMob(e, paint = ctx, chapter = game.chapter) {
     ctx.fillRect(e.x - 18, e.y + e.r + 9, 36 * Math.max(0, e.hp / e.maxhp), 4);
   }
 }
-function drawBoss() {
+function drawBoss(overlayOnly = false) {
   const b = game.boss;
   if (!b || b.dead) return;
   ctx.save();
@@ -345,7 +349,7 @@ function drawBoss() {
     ctx.shadowColor = '#fff1bb';
     ctx.shadowBlur = 18;
   }
-  person(b.x, b.y, ['biden', 'pooh', 'mojtaba'][game.chapter - 1], game.chapter === 2 ? 1.3 : 1.65);
+  if (!overlayOnly) person(b.x, b.y, ['biden', 'pooh', 'mojtaba'][game.chapter - 1], game.chapter === 2 ? 1.3 : 1.65);
   ctx.restore();
   if (b.grace > 0) text('GET READY', b.x, b.y - 90, 12, '#ffcc9f', 'center', true);
   if (b.slow > 0) text('↓ SLOWED', b.x, b.y + 55, 12, '#ffde8b', 'center');
@@ -361,30 +365,26 @@ function draw() {
   ctx.clearRect(0, 0, camera.width, camera.height);
   ctx.fillStyle = '#000';
   ctx.fillRect(0, 0, camera.width, camera.height);
+  if (g.mode === 'menu') {
+    VoidScene.drawMenu(cameraStamp ?? 0);
+    return;
+  }
   ctx.save();
   ctx.translate(camera.width / 2, camera.height / 2);
   ctx.scale(camera.scale, camera.scale);
   ctx.translate(-camera.x, -camera.y);
-  ctx.fillStyle = theme.floor;
-  ctx.fillRect(ARENA.left, ARENA.top, ARENA.size, ARENA.size);
-  ctx.strokeStyle = theme.grid;
-  ctx.lineWidth = 1;
-  for (let x = ARENA.left + 32; x < ARENA.right; x += 32) {
-    ctx.beginPath();
-    ctx.moveTo(x, ARENA.top);
-    ctx.lineTo(x, ARENA.bottom);
-    ctx.stroke();
+  const pixels = VoidArt.supported;
+  if (pixels) {
+    VoidArt.update(g);
+    const kick = VoidArt.shake();
+    ctx.translate(kick.x, kick.y);
+    VoidArt.floor(g);
+  } else {
+    ctx.fillStyle = theme.floor;
+    ctx.fillRect(ARENA.left, ARENA.top, ARENA.size, ARENA.size);
+    drawFloor(theme);
   }
-  for (let y = ARENA.top + 32; y < ARENA.bottom; y += 32) {
-    ctx.beginPath();
-    ctx.moveTo(ARENA.left, y);
-    ctx.lineTo(ARENA.right, y);
-    ctx.stroke();
-  }
-  ctx.strokeStyle = '#a8ac8366';
-  ctx.lineWidth = 3;
-  ctx.strokeRect(ARENA.left, ARENA.top, ARENA.size, ARENA.size);
-  if (g.chapter === 2) for (const belt of CONVEYORS) {
+  if (g.chapter === 2 && !pixels) for (const belt of CONVEYORS) {
     const y = belt.y;
     ctx.fillStyle = '#17231e';
     ctx.fillRect(ARENA.left + 17, y, ARENA.size - 34, belt.height);
@@ -405,27 +405,31 @@ function draw() {
   }
   const pickup = r.pickup;
   if (pickup && !pickup.used) {
-    ctx.fillStyle = '#e5eddf';
-    ctx.fillRect(pickup.x - 22, pickup.y - 22, 44, 36);
-    ctx.fillStyle = '#699476';
-    ctx.fillRect(pickup.x - 10, pickup.y - 27, 20, 5);
-    ctx.fillStyle = '#d75f63';
-    ctx.fillRect(pickup.x - 4, pickup.y - 15, 8, 22);
-    ctx.fillRect(pickup.x - 11, pickup.y - 8, 22, 8);
+    if (!pixels) {
+      ctx.fillStyle = '#e5eddf';
+      ctx.fillRect(pickup.x - 22, pickup.y - 22, 44, 36);
+      ctx.fillStyle = '#699476';
+      ctx.fillRect(pickup.x - 10, pickup.y - 27, 20, 5);
+      ctx.fillStyle = '#d75f63';
+      ctx.fillRect(pickup.x - 4, pickup.y - 15, 8, 22);
+      ctx.fillRect(pickup.x - 11, pickup.y - 8, 22, 8);
+    }
     text('HEAL +' + PLAYER_ABILITIES.health.supplyHeal + ' / CONTINUE', pickup.x, pickup.y + 32, 12, '#e8f5db', 'center', true);
   }
   for (const z of r.fields) {
-    ellipse(z.x, z.y, z.r, z.r, '#f7d77d17');
-    ctx.strokeStyle = z.kind === 'settle' ? '#f7d782' : z.kind === 'pull' ? '#a6e5f0' : '#d9fb76';
-    ctx.lineWidth = 2;
-    ctx.setLineDash([10, 7]);
-    ctx.beginPath();
-    ctx.arc(z.x, z.y, z.r, 0, Math.PI * 2);
-    ctx.stroke();
-    ctx.setLineDash([]);
+    if (!pixels) {
+      ellipse(z.x, z.y, z.r, z.r, '#f7d77d17');
+      ctx.strokeStyle = z.kind === 'settle' ? '#f7d782' : z.kind === 'pull' ? '#a6e5f0' : '#d9fb76';
+      ctx.lineWidth = 2;
+      ctx.setLineDash([10, 7]);
+      ctx.beginPath();
+      ctx.arc(z.x, z.y, z.r, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.setLineDash([]);
+    }
     text((z.kind === 'settle' ? 'SETTLEMENT' : z.kind === 'pull' ? 'PULL' : 'SLOW ZONE') + ' ' + z.life.toFixed(1) + 's', z.x, z.y - z.r + 20, 11, '#ffe9ab', 'center', true);
   }
-  for (const h of r.hazards) {
+  if (!pixels) for (const h of r.hazards) {
     ellipse(h.x, h.y, h.r, h.r, h.done ? '#ffb97566' : '#ff725020');
     ctx.strokeStyle = '#ffa07d';
     ctx.lineWidth = 2;
@@ -436,7 +440,7 @@ function draw() {
       text('!', h.x, h.y + 4, 11, '#ffe1a4', 'center', true);
     }
   }
-  for (const s of r.shots) {
+  if (!pixels) for (const s of r.shots) {
     const a = Math.atan2(s.vy, s.vx);
     ctx.save();
     ctx.translate(s.x, s.y);
@@ -455,6 +459,59 @@ function draw() {
     }
     ctx.restore();
   }
+  const jumpHeight = Math.sin(p.jump / PLAYER_ABILITIES.jump.duration * Math.PI) * 34;
+  const heroVisible = p.hp > 0 && (g.mode === 'reward' || p.inv <= 0 || Math.floor(p.inv * 14) % 2 === 0 || g.mode.startsWith('tutorial'));
+  if (pixels) {
+    VoidArt.figures(g, jumpHeight, heroVisible);
+    for (const c of r.clones) text('CROSSFIRE ' + c.life.toFixed(1) + 's', c.x, c.y + 30, 10, '#d5bbff', 'center');
+    for (const e of r.mobs) if (e.hp > 0) drawMob(e, ctx, g.chapter, true);
+    drawBoss(true);
+  } else drawFigures(r, p, jumpHeight, heroVisible);
+  for (const l of r.labels) {
+    ctx.save();
+    ctx.globalAlpha = clamp(l.life * 2, 0, 1);
+    text(l.text, l.x, l.y, 12, l.color, 'center', true);
+    ctx.restore();
+  }
+  drawJumpCharge();
+  // Hostile projectiles stay visible above actors and combat effects, below the HUD.
+  if (!pixels) for (const b of r.bullets) {
+    if (b.kind === 'urine') {
+      ctx.save();
+      ctx.translate(b.x, b.y);
+      ctx.rotate(Math.atan2(b.vy, b.vx));
+      ellipse(0, 0, b.r, b.r * .7, '#f7d84d');
+      ellipse(2, -2, b.r * .35, b.r * .22, '#fff4b0');
+      ellipse(-b.r - 3, 0, 2, 2, '#e7c446');
+      ctx.restore();
+    } else if (b.kind === 'homingPoop') {
+      ellipse(b.x, b.y + 5, b.r, b.r * .5, '#795039');
+      ellipse(b.x - 2, b.y, b.r * .78, b.r * .6, '#966441');
+      ellipse(b.x + 1, b.y - 6, b.r * .5, b.r * .45, '#ad7c50');
+      ellipse(b.x + 2, b.y - 10, b.r * .22, b.r * .25, '#c29464');
+    } else {
+      ellipse(b.x, b.y, b.r + 3, b.r + 3, '#ff7e9725');
+      ellipse(b.x, b.y, b.r, b.r, '#ff97b0');
+      ellipse(b.x - 1, b.y - 1, 2, 2, '#ffe8dc');
+    }
+  }
+  if ((g.mode === 'play' || networkTest.isClient) && inputMode !== 'touch') {
+    ctx.strokeStyle = '#f8e8baa0';
+    ctx.lineWidth = 1.5;
+    ctx.beginPath();
+    ctx.arc(pointer.x, pointer.y, 7, 0, Math.PI * 2);
+    ctx.moveTo(pointer.x - 12, pointer.y);
+    ctx.lineTo(pointer.x + 12, pointer.y);
+    ctx.moveTo(pointer.x, pointer.y - 12);
+    ctx.lineTo(pointer.x, pointer.y + 12);
+    ctx.stroke();
+  }
+  ctx.restore();
+  if (pixels) VoidArt.veil();
+  drawOpponentArrow();
+}
+// Plain figures and combat effects, for browsers that cannot create the pixel layers.
+function drawFigures(r, p, jumpHeight, heroVisible) {
   for (const c of r.clones) {
     ctx.save();
     ctx.globalAlpha = .4;
@@ -475,8 +532,7 @@ function draw() {
     ctx.stroke();
     ctx.setLineDash([]);
   }
-  const jumpHeight = Math.sin(p.jump / PLAYER_ABILITIES.jump.duration * Math.PI) * 34;
-  if (p.hp > 0 && (g.mode === 'reward' || p.inv <= 0 || Math.floor(p.inv * 14) % 2 === 0 || g.mode.startsWith('tutorial'))) {
+  if (heroVisible) {
     if (jumpHeight > 0) {
       const near = 1 - jumpHeight / 34 * .35;
       ellipse(p.x, p.y + 9, 19 * near, 7 * near, '#000a');
@@ -523,47 +579,35 @@ function draw() {
     ctx.stroke();
     ctx.restore();
   }
-  for (const l of r.labels) {
-    ctx.save();
-    ctx.globalAlpha = clamp(l.life * 2, 0, 1);
-    text(l.text, l.x, l.y, 12, l.color, 'center', true);
-    ctx.restore();
+}
+// Stage floor: broad tiles and a centre seal, low contrast so attacks stay readable.
+function drawFloor(theme) {
+  const tiles = 8, size = ARENA.size / tiles;
+  ctx.save();
+  ctx.fillStyle = theme.grid;
+  ctx.globalAlpha = .5;
+  for (let row = 0; row < tiles; row++) for (let col = row % 2; col < tiles; col += 2) {
+    ctx.fillRect(ARENA.left + col * size, ARENA.top + row * size, size, size);
   }
-  drawJumpCharge();
-  // Hostile projectiles stay visible above actors and combat effects, below the HUD.
-  for (const b of r.bullets) {
-    if (b.kind === 'urine') {
-      ctx.save();
-      ctx.translate(b.x, b.y);
-      ctx.rotate(Math.atan2(b.vy, b.vx));
-      ellipse(0, 0, b.r, b.r * .7, '#f7d84d');
-      ellipse(2, -2, b.r * .35, b.r * .22, '#fff4b0');
-      ellipse(-b.r - 3, 0, 2, 2, '#e7c446');
-      ctx.restore();
-    } else if (b.kind === 'homingPoop') {
-      ellipse(b.x, b.y + 5, b.r, b.r * .5, '#795039');
-      ellipse(b.x - 2, b.y, b.r * .78, b.r * .6, '#966441');
-      ellipse(b.x + 1, b.y - 6, b.r * .5, b.r * .45, '#ad7c50');
-      ellipse(b.x + 2, b.y - 10, b.r * .22, b.r * .25, '#c29464');
-    } else {
-      ellipse(b.x, b.y, b.r + 3, b.r + 3, '#ff7e9725');
-      ellipse(b.x, b.y, b.r, b.r, '#ff97b0');
-      ellipse(b.x - 1, b.y - 1, 2, 2, '#ffe8dc');
-    }
-  }
-  if ((g.mode === 'play' || networkTest.isClient) && !touchMove) {
-    ctx.strokeStyle = '#f8e8baa0';
-    ctx.lineWidth = 1.5;
+  ctx.globalAlpha = .16;
+  ctx.strokeStyle = ctx.fillStyle = theme.accent;
+  ctx.lineWidth = 6;
+  for (const radius of [118, 96]) {
     ctx.beginPath();
-    ctx.arc(pointer.x, pointer.y, 7, 0, Math.PI * 2);
-    ctx.moveTo(pointer.x - 12, pointer.y);
-    ctx.lineTo(pointer.x + 12, pointer.y);
-    ctx.moveTo(pointer.x, pointer.y - 12);
-    ctx.lineTo(pointer.x, pointer.y + 12);
+    ctx.arc(ARENA.centerX, ARENA.centerY, radius, 0, Math.PI * 2);
     ctx.stroke();
   }
+  ctx.beginPath();
+  for (let i = 0; i < 10; i++) {
+    const a = -Math.PI / 2 + i * Math.PI / 5, radius = i % 2 ? 29 : 74;
+    ctx.lineTo(ARENA.centerX + Math.cos(a) * radius, ARENA.centerY + Math.sin(a) * radius);
+  }
+  ctx.closePath();
+  ctx.fill();
+  ctx.globalAlpha = .7;
+  ctx.lineWidth = 6;
+  ctx.strokeRect(ARENA.left, ARENA.top, ARENA.size, ARENA.size);
   ctx.restore();
-  drawOpponentArrow();
 }
 // Online, each player has a different view; point at an opponent outside it.
 function drawOpponentArrow() {

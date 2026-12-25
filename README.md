@@ -10,7 +10,8 @@ A buildless browser game. The intended rules and change boundaries live in `SPEC
 | `dist/timing.js` | Fixed 60 Hz simulation clock, bounded stall recovery |
 | `dist/camera.js` | Pure fixed-area camera, soft edge target and world/screen projection |
 | `dist/state.js` | Shared browser state and canvas/overlay references |
-| `dist/render.js` | Character art and ordered canvas drawing passes |
+| `dist/render.js` | Ordered canvas drawing passes and plain fallback figures |
+| `dist/art.js`, `dist/sprites.js`, `dist/stages.js` | Pixel artwork: motion and effects, characters, backdrops |
 | `dist/ui.js` | Menus, HUD text and sound |
 | `dist/debug.js` | Pausing Debug & Codex dialog |
 | `dist/controller.js` | Pure device-independent command format and simulation mapping |
@@ -141,3 +142,17 @@ This replaces the Debug network test described below.
 Debug → Network Test offers `Host as Boss` and `Join as Hunter`. Open the same game on two devices; the Boss device copies its displayed room code for the Hunter device. On desktop, Boss uses WASD/arrows, click/hold for radial volley and Space for the warned missile; Hunter uses WASD/arrows and click/hold to melee. On touch, both use the movement stick and ATTACK; the Hunter's Jump control is hidden in this first validation slice. `LEAVE TEST` exits and closes the connection on either device.
 
 The Boss host is the only device that advances combat, resolves hits and changes health. It sends state snapshots at15Hz; the Hunter sends movement/attack commands at30Hz and renders those host snapshots. The Hunter attack tap is queued until it can swing. This prototype has no account, database, matchmaking, persistent results or anti-cheat. It uses the free PeerJS Cloud only for WebRTC signaling; game state travels directly between browsers when their networks allow it. Some restrictive NAT/firewall combinations may need a TURN relay, which is not included. This is a connectivity/combat validation, not production multiplayer. `tests/network.cjs` checks host damage authority and snapshot actor references; automated tests cannot replace a real two-device session.
+
+## Interface redesign (0.5.1 / Build50)
+
+`theme.css` holds the visual identity and loads after `styles.css`: navy, red, gold and paper colours taken from the Donald character, with self-hosted fonts in `dist/fonts` (SIL Open Font License). `scene.js` draws the main-menu artwork and Boss portraits with the in-game characters. One centre bar shows wave progress, then Boss health. Each campaign Boss has a 2.4-second entrance strip that never pauses play. Pause and results can return to the main menu. The best score is stored in this browser under `void-arena-best`; runs with infinite hearts do not count. The in-combat Guide button is hidden; open it from Pause or the main menu.
+
+No combat rules or tuning changed.
+
+### Pixel artwork
+
+- `sprites.js`: hand-placed pixels for Donald, the three Bosses, every minion, projectiles and the health kit. The one-pixel outline is added automatically.
+- `stages.js`: one painted backdrop per chapter (debate stage, container port, desert launch site), painted once and kept.
+- `art.js`: the shared pixel grid, motion, effects, main menu, Boss strip portraits and Guide pictures.
+
+Figures and effects are drawn on a small canvas and enlarged, with each art pixel covering a whole number of screen pixels so all pixels stay square and equal. Motion is derived from combat state while drawing and never writes back to it; reduced-motion settings turn off screen shake. Warned missile strikes show their exact blast radius, and belt arrows move at the speed the belt carries fighters. Browsers that cannot create canvases fall back to the plain figures in `render.js`.

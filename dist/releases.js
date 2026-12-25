@@ -3,10 +3,23 @@
 // Human-maintained release history. Dates use Asia/Kuala_Lumpur.
 // Current publication resolves by projectId + version; exact historical IDs are filled next release.
 const VoidReleases = Object.freeze({
-  "currentVersion": 49,
-  "displayVersion": "0.5.0",
+  "currentVersion": 50,
+  "displayVersion": "0.5.1",
   "projectId": "appgprj_6ad740f9f07081918e87fce2aa1f3a9f",
   "entries": [
+    {
+      "version": 50,
+      "displayVersion": "0.5.1",
+      "date": "2026-12-25",
+      "type": "Interface",
+      "title": "Campaign-poster redesign",
+      "changes": [
+        "New look for the main menu, combat display, pause, upgrades and results. One bar shows wave progress, then Boss health, and each Boss gets an entrance strip.",
+        "Pause and results can return to the main menu. Results keep a best score in this browser.",
+        "All three stages, every character, the online arena and the main menu have new pixel art, with walking, swinging, throwing and landing motion, falling missiles and hit effects. Combat rules are unchanged."
+      ],
+      "verification": "Automated regressions passed. Layouts were checked at desktop, phone portrait and phone landscape sizes in an emulated browser. Real phones still need a playtest."
+    },
     {
       "version": 49,
       "displayVersion": "0.5.0",
@@ -17,7 +30,8 @@ const VoidReleases = Object.freeze({
         "The main menu has Tutorial, Single Player and Multiplayer. Host a room as the Boss or join as the Hunter with a 5-character code.",
         "The online Hunter can jump, stomp and aim, and phone movement now works. While jumping, a shadow marks where you land."
       ],
-      "verification": "Automated regressions passed. Two emulated devices finished a full match over a local connection. Real devices on separate networks still need a playtest."
+      "verification": "Automated regressions passed. Two emulated devices finished a full match over a local connection. Real devices on separate networks still need a playtest.",
+      "commitSha": "db04e511b117562c9f7d5efe2c2707ed4b04b42b"
     },
     {
       "version": 48,

@@ -873,7 +873,7 @@ test('controller boot, three arena draws, overhead pose descends for every aim d
   h.frame(16);
   h.frame(32);
   h.listeners.blur();
-  assert.ok(h.el('overlay').innerHTML.includes('PAUSED'));
+  assert.ok(h.el('overlay').innerHTML.includes('Paused'));
   h.click('resume');
   h.run(`for(const face of [0,Math.PI/2,Math.PI,-Math.PI/2]){game.room.melee=[{origin:game.player,face,elapsed:.12}];const raised=weaponPose(game.player);game.room.melee[0].elapsed=.20;const lowered=weaponPose(game.player);assert.ok(lowered.ty>raised.ty,'head moves down in world space');}for(let c=1;c<=3;c++){game.chapter=c;game.setupChapter();game.createBoss();draw();hud();assert.equal(game.world,undefined);assert.ok(document.getElementById('health').textContent.includes('♥'));assert.ok(!buildDetails().toLowerCase().includes('sound waves'));}`);
   assert.ok(!h.el('overlay').innerHTML.includes('15 ROOMS'));
