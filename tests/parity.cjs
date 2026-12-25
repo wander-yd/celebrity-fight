@@ -19,6 +19,7 @@ const old = prior('core.js'),
 function make(source, chapter, boss, items) {
   const env = {};
   vm.createContext(env);
+  if (source === current) for (const module of ['weapon', 'pickup', 'actor-state', 'projectile', 'effects', 'boss-skills']) vm.runInContext(fs.readFileSync('dist/' + module + '.js', 'utf8'), env);
   vm.runInContext(source, env);
   let seed = 811;
   const g = new env.VoidArena.Arena(() => {
@@ -78,7 +79,8 @@ const serialize = g => JSON.stringify({
 });
 const a0 = make(old, 1, false, []),
   b0 = make(current, 1, false, []);
-for (const key of ['PLAYER_ABILITIES', 'TYPES', 'THEMES', 'WAVES', 'ITEMS']) assert.equal(JSON.stringify(a0.api[key]), JSON.stringify(b0.api[key]), key + ' config changed');
+for (const key of ['PLAYER_ABILITIES', 'TYPES', 'THEMES', 'WAVES']) assert.equal(JSON.stringify(a0.api[key]), JSON.stringify(b0.api[key]), key + ' config changed');
+assert.equal(JSON.stringify(a0.api.ITEMS), JSON.stringify(b0.api.UPGRADES), 'upgrade data changed');
 let count = 0;
 for (const chapter of [1, 2, 3]) for (const boss of [false, true]) for (const items of builds) {
   const a = make(old, chapter, boss, items).g,

@@ -8,7 +8,7 @@ const {
   W,
   H,
   THEMES,
-  ITEMS,
+  UPGRADES,
   PLAYER_ABILITIES,
   synergy,
   dist,

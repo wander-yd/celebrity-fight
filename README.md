@@ -23,6 +23,10 @@ A buildless browser game. The intended rules and change boundaries live in `SPEC
 
 No framework, bundler, install step or runtime dependency is required. Keep the script order in `index.html`; `game.js` creates the clock and Debug dialog, then binds input and starts the application after the other scripts load. Formatting tools are not required to run or publish the game.
 
+## Play locally
+
+Open `dist/index.html` in a browser. Nothing needs installing. Only Debug → Network Test needs an internet connection.
+
 ## Verification
 
 Run from the repository root:

@@ -5,6 +5,12 @@ const fs = require('fs'),
   assert = require('node:assert/strict');
 const env = {};
 vm.createContext(env);
+vm.runInContext(fs.readFileSync('dist/weapon.js', 'utf8'), env);
+vm.runInContext(fs.readFileSync('dist/pickup.js', 'utf8'), env);
+vm.runInContext(fs.readFileSync('dist/actor-state.js', 'utf8'), env);
+vm.runInContext(fs.readFileSync('dist/projectile.js', 'utf8'), env);
+vm.runInContext(fs.readFileSync('dist/effects.js', 'utf8'), env);
+vm.runInContext(fs.readFileSync('dist/boss-skills.js', 'utf8'), env);
 vm.runInContext(fs.readFileSync('dist/core.js', 'utf8'), env);
 const C = env.VoidArena;
 let seed = 8521,
@@ -390,7 +396,7 @@ test('landing zone plus chain, and boss chain, never recurse from shard kills', 
   assert.equal(g.room.shots.length, 8);
 });
 test('item offers remain unique and guarantee a compatible option', () => {
-  for (const item of C.ITEMS) {
+  for (const item of C.UPGRADES) {
     const g = fresh();
     g.items = [item.id];
     for (let n = 0; n < 30; n++) {
@@ -403,9 +409,9 @@ test('item offers remain unique and guarantee a compatible option', () => {
   }
 });
 test('all15 item pairs simulate with the actual melee-only loadout', () => {
-  for (let a = 0; a < C.ITEMS.length; a++) for (let b = a + 1; b < C.ITEMS.length; b++) {
+  for (let a = 0; a < C.UPGRADES.length; a++) for (let b = a + 1; b < C.UPGRADES.length; b++) {
     const g = fresh();
-    g.items = [C.ITEMS[a].id, C.ITEMS[b].id];
+    g.items = [C.UPGRADES[a].id, C.UPGRADES[b].id];
     g.player.inv = 999;
     for (let i = 0; i < 600 && g.mode === 'play'; i++) {
       if (i % 95 === 0) g.jump();
@@ -579,7 +585,7 @@ test('Boss follows the chapter2 conveyor just like other grounded bodies', () =>
   assert.equal(b.y, C.CONVEYORS[0].y + 27);
 });
 test('current item descriptions and product help never advertise removed upgrades', () => {
-  for (const item of C.ITEMS) assert.ok(!/sound waves|amplifier/i.test(item.desc));
+  for (const item of C.UPGRADES) assert.ok(!/sound waves|amplifier/i.test(item.desc));
   const html = fs.readFileSync('dist/index.html', 'utf8'),
     ui = fs.readFileSync('dist/game.js', 'utf8');
   assert.ok(!/AMPLIFIER|扩音器|SOUND WAVES|PHASE BREAK|soundWave/.test(html + ui));
