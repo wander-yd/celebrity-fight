@@ -129,13 +129,17 @@ The password-locked Debug tab can start Boss Practice, a standalone Khamenei tes
 
 The two practice attacks call helpers in `boss-skills.js`, and the normal chapter-three AI composes those same helpers in its original order and cooldown. Practice suppresses only the campaign threshold bombardment; normal-level Boss behavior remains parity-tested. Tests cover attack cooldowns, telegraph dodging, opponent attacks, resets, pause/resume, Debug entry and isolation from normal runs. Physical mobile control feel remains untested.
 
-## Online one-on-one match (0.5.0 / Build49)
+## Online match (0.5.0 / Build49, two Hunters since 0.5.1 / Build50)
 
-Main menu → Multiplayer. The host plays the Boss and shares a 5-character room code; the friend chooses Join a room and plays the Hunter. A 3-second countdown starts the match, the first knockout wins, and the host can start a rematch. The Hunter moves, aims, jumps and stomps by the single-player rules. The match lives in `Arena.duel` on top of Boss Practice; `network.js` still leaves every hit decision to the host.
+Main menu → Multiplayer. The host plays the Boss and shares a 5-character room code; one or two friends choose Join a room and play the Hunters. With one Hunter in the room the host can start 1 against 1; a second Hunter starts 1 against 2 at once. A 3-second countdown starts the match and the host can start a rematch. The Hunters move, aim, jump and stomp by the single-player rules. The match lives in `Arena.duel` on top of Boss Practice; `network.js` still leaves every hit decision to the host.
+
+Against two Hunters the Boss has 1.6 times the health (`PAIR_BOSS_HEALTH`, a first guess). A downed Hunter stays out and watches the teammate; the Boss wins when both are down. A Hunter who disconnects counts as down, and the rematch uses whoever is left. The second Hunter is `Arena.partner` and exists only in this match. On each Hunter's device `player` is always the Hunter it controls.
+
+`transport.js` is the only file that knows about PeerJS. Replace it to change how devices connect.
 
 The Hunter sends input and the host sends snapshots, both at up to 30Hz. A snapshot updates the existing arena object: replacing it reads as a room change and drops held keys and fingers, which stopped phone Hunters from moving in Build48. Connections still use the free PeerJS service. Some networks block direct links; joining then stops after 15 seconds with a message. An online match does not pause. If the host's browser goes to the background, the match waits.
 
-The Hunter's device shows its own movement and jump at once, then repeats its recent steps on top of each host snapshot (`moveOnlineHunter`, shared by both sides). Small differences blend; large ones snap. Hits, health and stomps are still decided only by the host. Snapshots also carry the sounds of the match, and the online status bar has a sound button because an online match has no pause menu. Packets are protocol version 3, so both players need the same build.
+The Hunter's device shows its own movement and jump at once, then repeats its recent steps on top of each host snapshot (`moveOnlineHunter`, shared by both sides). Small differences blend; large ones snap. Hits, health and stomps are still decided only by the host. Snapshots also carry the sounds of the match, and the online status bar has a sound button because an online match has no pause menu. Packets are protocol version 4, so both players need the same build.
 
 This replaces the Debug network test described below.
 

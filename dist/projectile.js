@@ -20,9 +20,9 @@ const VoidProjectile = Object.freeze({
       bullet.x += bullet.vx * dt;
       bullet.y += bullet.vy * dt;
       bullet.life -= dt;
-      const hitPlayer = distance(bullet, arena.player) < bullet.r + arena.player.r && arena.player.jump <= 0;
-      if (hitPlayer) {
-        arena.hurt();
+      const struck = arena.bodies().find(hunter => distance(bullet, hunter) < bullet.r + hunter.r && hunter.jump <= 0);
+      if (struck) {
+        arena.hurt(struck);
         if (bullet.kind === 'urine') arena.room.effects.push(VoidEffects.create(bullet.x, bullet.y, 18, '#ffe66b', true));
         bullet.life = 0;
       }
@@ -37,7 +37,7 @@ const VoidProjectile = Object.freeze({
       if (hazard.t <= 0 && !hazard.done) {
         hazard.done = true;
         arena.effect(hazard.x, hazard.y, hazard.r, hazard.kind === 'poop' ? '#af8c65' : '#ffb17e');
-        if (distance(hazard, arena.player) < hazard.r + 14) arena.hurt();
+        for (const hunter of arena.bodies()) if (distance(hazard, hunter) < hazard.r + 14) arena.hurt(hunter);
         for (const target of arena.targets()) if (target.id !== hazard.ownerId && distance(hazard, target) < hazard.r + target.r)
           arena.damage(target, target.type === 'boss' ? 5 : 9, 'hazard');
         if (hazard.kind === 'poop') arena.room.puddles.push({ x: hazard.x, y: hazard.y, r: hazard.r, life: 3.5 });

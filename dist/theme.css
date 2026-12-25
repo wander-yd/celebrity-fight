@@ -106,6 +106,8 @@ body .overlay {
 /* Combat HUD: vitals left, one progress bar in the centre, pause right. */
 .arena-toolbar,.boss-panel,.arena-message,.arena-prompt,.network-status { text-shadow:0 2px 0 var(--ink),0 0 4px var(--ink); }
 .arena-vitals #health { color:#ff6a61; font-family:Arial,sans-serif; font-size:26px; line-height:1; letter-spacing:-.08em; }
+.partner-health { margin-top:6px; color:#ff6a61; font:18px/20px Arial,sans-serif; letter-spacing:-.04em; text-shadow:0 2px 0 var(--ink); }
+.partner-health b { margin-left:8px; color:var(--gold); font:700 18px/20px var(--text); letter-spacing:0; }
 .arena-vitals #equipped { margin-top:6px; color:var(--gold); font-size:18px; line-height:20px; }
 .arena-actions .small { background:var(--ink); border:2px solid var(--line); border-radius:8px; color:var(--paper); }
 /* Guide opens from the main menu and Pause; it used to crowd the combat view. */
@@ -154,6 +156,9 @@ body .overlay {
   .boss-panel { top:calc(max(10px,env(safe-area-inset-top)) + 50px); width:calc(100vw - 24px); }
   .arena-message { top:142px; }
   .arena-instruction { top:142px; }
+  /* The second Hunter's hearts need one more line above the Boss bar. */
+  #game-stage:has(#partner-health:not([hidden])) .boss-panel { top:calc(max(10px,env(safe-area-inset-top)) + 76px); }
+  #game-stage:has(#partner-health:not([hidden])) :is(.arena-message,.arena-instruction) { top:168px; }
 }
 @media (max-height:500px) {
   .arena-message { top:78px; }

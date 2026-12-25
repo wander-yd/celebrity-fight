@@ -71,20 +71,22 @@ function updateLobby(state) {
   lobbyState = state;
   const text = document.getElementById('lobby-status'),
     code = document.getElementById('lobby-code'),
-    copy = document.getElementById('lobby-copy');
+    copy = document.getElementById('lobby-copy'),
+    begin = document.getElementById('lobby-start');
   if (text) text.textContent = state.text;
   if (code) code.textContent = state.code || '·····';
   if (copy) copy.hidden = !state.code;
+  if (begin) begin.hidden = !state.hunters;
 }
 function showMenu() {
   if (menuPage === 'multiplayer') {
-    show('<h2>Multiplayer</h2><p>Each player uses their own device. The host plays the Boss and the friend who joins plays the Hunter.</p><p id="menu-notice" class="menu-notice" role="alert"></p><div class="menu-list"><button class="primary" id="host-room">HOST A ROOM</button><button class="small" id="join-room">JOIN A ROOM</button><button class="small" id="menu-back">BACK</button></div>');
+    show('<h2>Multiplayer</h2><p>Each player uses their own device. The host plays the Boss. One or two friends join and play the Hunters.</p><p id="menu-notice" class="menu-notice" role="alert"></p><div class="menu-list"><button class="primary" id="host-room">HOST A ROOM</button><button class="small" id="join-room">JOIN A ROOM</button><button class="small" id="menu-back">BACK</button></div>');
     document.getElementById('menu-notice').textContent = menuNotice;
     menuButton('host-room', () => { openMenu('lobby'); networkTest.host(); });
     menuButton('join-room', () => openMenu('join'));
     menuButton('menu-back', () => openMenu('main'));
   } else if (menuPage === 'join') {
-    show('<h2>Join a room</h2><p>You play the Hunter.</p><form id="join-form" class="join-form"><label for="join-code">Room code</label><input id="join-code" class="room-code" type="text" maxlength="9" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="ABCDE"><p id="lobby-status" class="menu-notice" role="alert"></p><button type="submit" class="primary">JOIN</button></form><button class="small menu-single" id="menu-back">BACK</button>');
+    show('<h2>Join a room</h2><p>You play a Hunter.</p><form id="join-form" class="join-form"><label for="join-code">Room code</label><input id="join-code" class="room-code" type="text" maxlength="9" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="ABCDE"><p id="lobby-status" class="menu-notice" role="alert"></p><button type="submit" class="primary">JOIN</button></form><button class="small menu-single" id="menu-back">BACK</button>');
     document.getElementById('join-form').onsubmit = e => {
       e.preventDefault();
       if (networkTest.join(document.getElementById('join-code').value)) openMenu('lobby');
@@ -93,14 +95,15 @@ function showMenu() {
     document.getElementById('join-code').focus();
   } else if (menuPage === 'lobby') {
     const joining = networkTest.isClient;
-    show(joining ? '<h2>Joining</h2><p id="lobby-status" role="status"></p><button class="small menu-single" id="lobby-cancel">CANCEL</button>' : '<h2>Your room</h2><p>You play the Boss. Your friend opens the game, then chooses Multiplayer → Join a room.</p><output id="lobby-code" class="room-code"></output><p id="lobby-status" role="status"></p><div class="menu-list"><button class="primary" id="lobby-copy" hidden>COPY CODE</button><button class="small" id="lobby-cancel">CANCEL</button></div>');
+    show(joining ? '<h2>Joining</h2><p id="lobby-status" role="status"></p><button class="small menu-single" id="lobby-cancel">CANCEL</button>' : '<h2>Your room</h2><p>You play the Boss against one or two Hunters. Friends open the game, then choose Multiplayer → Join a room.</p><output id="lobby-code" class="room-code"></output><p id="lobby-status" role="status"></p><div class="menu-list"><button class="primary" id="lobby-start" hidden>START 1 VS 1</button><button class="small" id="lobby-copy" hidden>COPY CODE</button><button class="small" id="lobby-cancel">CANCEL</button></div>');
     updateLobby(lobbyState);
     menuButton('lobby-cancel', () => networkTest.leave());
+    if (!joining) document.getElementById('lobby-start').onclick = () => networkTest.start();
     if (!joining) document.getElementById('lobby-copy').onclick = async () => {
       let done = false;
       try { await window.navigator.clipboard.writeText(lobbyState.code); done = true; } catch (_) {}
       const status = document.getElementById('lobby-status');
-      if (status) status.textContent = done ? 'Code copied. Send it to your friend.' : 'Could not copy. Read the code out instead.';
+      if (status) status.textContent = done ? 'Code copied. Send it to your friends.' : 'Could not copy. Read the code out instead.';
     };
   } else {
     show('<h2 class="menu-title"><span>The</span>Donald</h2><div class="menu-list"><button class="small" id="tutorial">TUTORIAL</button><button class="primary" id="start">SINGLE PLAYER</button><button class="small" id="multiplayer">MULTIPLAYER</button></div><ul class="key-hints" id="control-hint">' + keyHints() + '</ul>');
@@ -115,8 +118,8 @@ function showMenu() {
 function showDuelResult() {
   const won = game.duel.winner === networkTest.role,
     host = networkTest.role === 'boss';
-  show('<h2>' + (won ? 'You win.' : 'You lose.') + '</h2><p>' + (game.duel.winner === 'boss' ? 'The Boss wins the match.' : 'The Hunter wins the match.') + '</p>' + (host ? '' : '<p>Waiting for the host to start another match.</p>') + '<div class="menu-list">' + (host ? '<button class="primary" id="rematch">PLAY AGAIN</button>' : '') + '<button class="small" id="duel-leave">LEAVE</button></div>');
-  if (host) button('rematch', () => game.startDuel());
+  show('<h2>' + (won ? 'You win.' : 'You lose.') + '</h2><p>' + (game.duel.winner === 'boss' ? 'The Boss wins the match.' : game.partner ? 'The Hunters win the match.' : 'The Hunter wins the match.') + '</p>' + (host ? '' : '<p>Waiting for the host to start another match.</p>') + '<div class="menu-list">' + (host ? '<button class="primary" id="rematch">PLAY AGAIN</button>' : '') + '<button class="small" id="duel-leave">LEAVE</button></div>');
+  if (host) button('rematch', () => networkTest.start());
   menuButton('duel-leave', () => networkTest.leave());
 }
 function syncOverlay() {
@@ -194,11 +197,18 @@ function hud() {
   document.getElementById('debug-status').hidden = !game.debugInvincible;
   document.getElementById('health').style.color = heartFlash > 0 ? '#fff3dd' : '#ff6a61';
   const equipped = game.items.map(id => UPGRADES.find(u => u.id === id));
-  setHudText('equipped', networkTest.role === 'boss' ? 'HUNTER HEALTH' : equipped.length ? equipped.map(u => u.icon).join('  ') : '');
+  setHudText('equipped', networkTest.role === 'boss' ? game.partner ? 'HUNTER 1' : 'HUNTER HEALTH' : equipped.length ? equipped.map(u => u.icon).join('  ') : '');
   document.getElementById('equipped').title = equipped.map(u => u.name).join(', ');
   setHudText('health', game.debugInvincible ? '∞ HEARTS' : '♥ '.repeat(Math.max(0, p.hp)) + '♡ '.repeat(Math.max(0, p.maxhp - p.hp)));
+  const mate = document.getElementById('partner-health');
+  mate.hidden = !game.partner;
+  if (game.partner) {
+    const hearts = Math.max(0, game.partner.hp), name = networkTest.isClient ? 'TEAMMATE' : 'HUNTER 2',
+      view = (hearts ? '♥ '.repeat(hearts) + '♡ '.repeat(game.partner.maxhp - hearts) : '') + '<b>' + name + (hearts ? '' : ' DOWN') + '</b>';
+    if (mate.dataset.view !== view) mate.innerHTML = mate.dataset.view = view;
+  }
   setHudText('chapter-label', tutorial ? '' : game.duel ? 'ONLINE MATCH' : game.mode === 'bossPractice' ? 'BOSS PRACTICE' : 'LEVEL ' + game.chapter + ' / ' + THEMES.length);
-  setHudText('wave-label', tutorial ? '' : game.duel ? networkTest.isClient ? 'YOU ARE THE HUNTER' : 'YOU ARE THE BOSS' : game.mode === 'bossPractice' ? 'TRAINING HUNTER' : game.mode === 'reward' ? '' : boss ? 'MINIONS ' + game.remaining() : 'ENEMIES ' + game.spawned + ' / ' + game.waveTotal);
+  setHudText('wave-label', tutorial ? '' : game.duel ? networkTest.isClient ? game.partner ? 'YOU ARE HUNTER ' + (game.player.slot + 1) : 'YOU ARE THE HUNTER' : 'YOU ARE THE BOSS' : game.mode === 'bossPractice' ? 'TRAINING HUNTER' : game.mode === 'reward' ? '' : boss ? 'MINIONS ' + game.remaining() : 'ENEMIES ' + game.spawned + ' / ' + game.waveTotal);
   setHudText('boss-label', game.duel ? boss.name : game.mode === 'bossPractice' ? 'Khamenei · Volley: click / Strike: SPACE' : game.mode === 'reward' ? 'ARENA CLEAR' : boss ? boss.dead ? 'BOSS DOWN · ENEMIES LEFT: ' + game.remaining() : bossName(game.theme) + (boss.hp < boss.maxhp * .5 ? ' / ENRAGED' : '') : tutorial ? 'PRACTICE' : 'NEXT: ' + bossName(game.theme));
   const meter = document.getElementById('boss-meter'),
     // Before the Boss arrives, the same bar fills as the wave spawns.
@@ -232,8 +242,9 @@ function hud() {
   updateTutorialInstruction();
   const message = document.getElementById('arena-message');
   const countdown = game.duel && !game.duel.winner ? Math.ceil(game.duel.countdown) : 0;
-  message.hidden = !(countdown || game.messageTime > 0 && ['play', 'bossPractice'].includes(game.mode) && !introShown());
-  if (!message.hidden) setHudText('arena-message', countdown ? 'FIGHT IN ' + countdown : game.message);
+  const down = networkTest.isClient && !!game.partner && !game.duel?.winner && p.hp <= 0 && game.partner.hp > 0;
+  message.hidden = !(countdown || down || game.messageTime > 0 && ['play', 'bossPractice'].includes(game.mode) && !introShown());
+  if (!message.hidden) setHudText('arena-message', countdown ? 'FIGHT IN ' + countdown : down ? 'YOU ARE DOWN · YOUR TEAMMATE FIGHTS ON' : game.message);
   const prompt = document.getElementById('arena-prompt');
   prompt.hidden = game.mode !== 'reward';
   if (!prompt.hidden) setHudText('arena-prompt', game.prompt());

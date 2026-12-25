@@ -275,3 +275,11 @@ Acceptance: full regression and historical parity; two linked browsers complete 
 Predict the online Hunter's movement and jump on their own device and correct them from host snapshots. Send match sounds to the Hunter and give both players a sound button. Add one close-range Boss skill that the Hunter answers with a jump.
 
 Unchanged: host authority over every hit, campaign Bosses, existing combat numbers. Out of scope: predicted attacks, lag compensation for hits, second Hunter, balance tuning.
+
+## 1 Boss against 2 Hunters slice — 0.5.1 / Build50
+
+Three devices finish one match. The second Hunter has its own spawn, controls, hearts, hits and knockout. Both Hunters down: the Boss wins. No revive and no upgrades yet. Off-screen arrows point to opponents, and to the teammate. One against one keeps its rules and numbers.
+
+Move the connection method into its own file, because it has not been tried on real phones and may have to change.
+
+Out of scope: rounds and score, upgrades, a third Hunter, AI players, a second Hunter character, balance tuning.
