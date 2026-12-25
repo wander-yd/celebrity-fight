@@ -8,6 +8,7 @@ A buildless browser game. The intended rules and change boundaries live in `SPEC
 | --- | --- |
 | `dist/core.js` | Pure combat simulation, shared ability/item definitions and generated item descriptions |
 | `dist/timing.js` | Fixed 60 Hz simulation clock, bounded stall recovery |
+| `dist/arena-objects.js` | Walls, pillars, crates, barrels, springboards, and the layouts of every level and match |
 | `dist/characters.js` | The six politicians: attack, landing, Boss skills, health and speed on each side |
 | `dist/upgrades.js` | Campaign upgrades, second copies, super upgrades and the choice rule |
 | `dist/boss-skills.js`, `dist/weapon.js`, `dist/projectile.js` | What each kind of skill, attack and shot does |
@@ -201,6 +202,14 @@ The campaign ends after the last entry of `THEMES`. Levels four (Putin) and five
 
 `characters.js` lists Trump, Biden, Xi, Khamenei, Putin and Kim. Each entry has a `hunter` kit (attack, special third attack, landing) and a `boss` kit (the three slots `volley`, `strike` and `slam`). A slot names a `kind` that `boss-skills.js` or `weapon.js` carries out, so a new politician can reuse existing kinds. Skill names, cooldowns and the character page all read the same entry. The campaign keeps its own Boss attacks and Donald.
 
-A match has one Boss and one to three Hunters. `Arena.partners` holds every Hunter after the first. Online, the host chooses the size with the MATCH button and presses START; `ai.js` plays the empty places and takes over for a Hunter who leaves. Network protocol 6 adds each player's chosen politician, so all devices need the same build.
+A match has one Boss and one to three Hunters. `Arena.partners` holds every Hunter after the first. Online, the host chooses the size with the MATCH button and presses START; `ai.js` plays the empty places and takes over for a Hunter who leaves. Network protocol 6 added each player's chosen politician, so all devices need the same build.
 
 Balance was tuned with computer players only, choosing politicians at random. Expect people to find stronger and weaker ones.
+
+## Arena objects and Trump's ego (0.11.0 / Build57)
+
+`arena-objects.js` holds the rules (`RULES`), one layout per campaign level and four for matches. The objects are plain records in `room.objects`, so snapshots carry them (network protocol 7). `moveBody` slides bodies along them, `steer` and the computer players use `VoidObjects.way` to walk around them, and shots stop at them. A jumping Hunter clears everything except pillars. Keep starting places and the centre clear; `tests/objects.cjs` checks that and that a Boss can walk between all corners.
+
+`VoidCast.EGO` holds Trump's numbers. Set `hat.effect` to `'invincible'` to make the MAGA hat protect him instead of doubling his damage. `size`, `hat` and `ear` on the Hunter record are also what `art.js` draws.
+
+`MATCH.minions` in `core.js` lists the three kinds of minion a Boss can call.

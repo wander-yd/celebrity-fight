@@ -3,11 +3,29 @@
 // Human-maintained release history. Dates use Asia/Kuala_Lumpur.
 // Current publication resolves by projectId + version; exact historical IDs are filled next release.
 const VoidReleases = Object.freeze({
-  "currentVersion": 56,
-  "displayVersion": "0.10.0",
+  "currentVersion": 57,
+  "displayVersion": "0.11.0",
   "projectId": "appgprj_6ad740f9f07081918e87fce2aa1f3a9f",
   "entries": [
     {
+      "version": 57,
+      "displayVersion": "0.11.0",
+      "date": "2026-12-25",
+      "type": "Arena",
+      "title": "Arena objects, new minions, and a Trump who keeps growing",
+      "changes": [
+        "Every level and match has things on the floor: walls and pillars for cover, crates to break, barrels that explode and hurt both sides, and springboards for a long free jump. Matches use a different layout each round.",
+        "A Boss who charges into something solid is dazed.",
+        "Hunter Trump grows with every hit and reaches further. Twenty hits put on the MAGA hat: double damage for 6 seconds.",
+        "Trump's ear saves him once: he gets up with 2 hearts, and the ear grows back later. The hat and the ear work in the campaign too.",
+        "Boss Trump raises a wall between the Hunters, calls three kinds of minion (guard, chaser, shooter), throws Hunters out with You're Fired, and grows with every heart he takes.",
+        "Boss health was set again for one, two and three Hunters, with computer players only.",
+        "Online rooms need every player on this build."
+      ],
+      "verification": "Automated regressions, computer against computer matches and three emulated browsers passed. Real phones and balance between people still need a check."
+    },
+    {
+      "commitSha": "aae3fb1c21a748ca2b91e2e3b6708a1355aac3b7",
       "version": 56,
       "displayVersion": "0.10.0",
       "date": "2026-12-25",

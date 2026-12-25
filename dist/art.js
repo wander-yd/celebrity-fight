@@ -4,7 +4,7 @@
 // presentation-only motion. Reads combat state, never changes it.
 const VoidArt = (() => {
   const TAU = Math.PI * 2, {
-    INK, CREAM, IMP, heroArt, bossArts, impArt, fallenArt, plateSide, plateFront, poopArt, orbArt, coinArt, kitArt, missileArt
+    INK, CREAM, IMP, heroArt, earArt, capArt, bossArts, impArt, fallenArt, plateSide, plateFront, poopArt, orbArt, coinArt, kitArt, missileArt
   } = VoidSprites;
   const FIGURES = VoidSprites.figures;
   const supported = typeof document.createElement === 'function';
@@ -169,6 +169,9 @@ const VoidArt = (() => {
     m.sx = (actor.x - from.x) / d;
     m.sy = (actor.y - from.y) / d;
   }
+  // Donald's look follows three optional fields of the Hunter record: `size` 0 to 3,
+  // `ear` 0 (gone), 1 (half grown) or 2, and `hat`, the seconds left in the red cap.
+  const lookOf = p => (p.who || 'trump') === 'trump' ? { size: clamp(Math.round(p.size || 0), 0, 3), ear: p.ear ?? 2, cap: p.hat > 0 } : { size: 0, ear: 2, cap: false };
   const recoil = (m, axis, far) => Math.round((m.shove || 0) ** 2 * (m[axis] || 0) * far);
   function trackHero(key, p, dt) {
     const hero = track(key, p, dt), step = Math.floor(hero.stride / 26);
@@ -185,6 +188,17 @@ const VoidArt = (() => {
       if (key === 'hero' && (game.mode !== 'bossPractice' || playsHunter())) pain = 1;
       if (p.hp <= 0) dust(p.x, p.y + 10, 14, 90);
     }
+    const look = lookOf(p);
+    if (hero.look) {
+      if (look.ear < 1 && hero.look.ear > 0) addBit('ear', p.x, p.y, 34, -hero.side * 70, 20, 150, 1.3, 1);
+      if (look.size > hero.look.size) { hero.squash = 1; dust(p.x, p.y + 10, 6, 50); }
+      if (look.cap !== hero.look.cap) {
+        for (let i = 0; i < 10; i++) addBit('bill', p.x, p.y, 30, Math.cos(i * .63) * 110, Math.sin(i * .63) * 80, 130 + i % 3 * 30, .9, 1, i);
+        if (!look.cap) addBit('cap', p.x, p.y, 48, -hero.side * 60, 10, 130, 1, 1);
+        hero.squash = 1;
+      }
+    }
+    hero.look = look;
     hero.step = step;
     hero.air = p.jump > 0;
     hero.hp = p.hp;
@@ -318,9 +332,11 @@ const VoidArt = (() => {
     const pose = weaponPose(origin), angle = Math.atan2(pose.ty - pose.hy, pose.tx - pose.hx), reach = Math.hypot(pose.tx - pose.hx, pose.ty - pose.hy) - 30,
       side = Math.cos(origin.face || 0) < 0 ? -1 : 1,
       x = X(pose.hx + Math.cos(angle) * reach), y = Y(pose.hy - height + Math.sin(angle) * reach + 4),
-      sx = X(origin.x) + side * 7, sy = Y(origin.y - height + 13) - 13;
+      look = lookOf(origin), sx = X(origin.x) + side * (7 + look.size * 2), sy = Y(origin.y - height + 13) - 13;
     const who = origin.who || 'trump', [cloth, lit, skin, glow] = SLEEVES[who], sleeve = twin(origin) && who === 'trump' ? [WHITE[cloth], WHITE[lit]] : [cloth, lit];
     if (Math.hypot(x - sx, y - sy) > 5) arm(sx, sy, x - Math.round(Math.cos(angle) * 3), y - Math.round(Math.sin(angle) * 3), sleeve, who === 'trump' || who === 'biden');
+    // In the red cap he swings a double stack.
+    if (look.cap) bundle(x + Math.round(Math.sin(angle) * 9), y - Math.round(Math.abs(Math.cos(angle)) * 9), angle);
     held(who, x, y, angle, game.room.melee.some(m => m.origin === origin));
     box(INK, x - 3, y - 2, 6, 5);
     box(INK, x - 2, y - 3, 4, 7);
@@ -334,16 +350,24 @@ const VoidArt = (() => {
       frame = height > 0 ? 'air' : m.go > .4 ? 1 + Math.floor(m.stride / 14) % 4 : 0, x = X(p.x), foot = Y(p.y + 13);
     shadow(x, foot, 10 - Math.round(height / 12));
     if (away) weapon(p, height);
-    stamp('hero' + who + frame + away + (second ? 'white' : ''), suited(FIGURES[who].hunter(frame, away), second), x, foot - Math.round(height / cell), m.side < 0, false, 1 + m.squash * .18, 1 - m.squash * .22);
+const look = { ...lookOf(p), mirror: m.side < 0 }, plain = !look.size && look.ear > 1 && !look.cap, art = FIGURES[who].hunter(frame, away, look),
+      id = 'hero' + who + frame + away + (plain ? '' : look.size + '/' + look.ear + (look.cap ? 'cap' + look.mirror : '')), y = foot - Math.round(height / cell), sx = 1 + m.squash * .18, sy = 1 - m.squash * .22;
+    if (look.cap) {
+      // A gold outline, two pixels wide. It blinks in the last second as a warning.
+      const pale = Math.floor(clock * 8) % 2;
+      if (p.hat > 1 || pale) stamp(id + 'glow' + pale, (r, e) => art((c, x, y, w = 1, h = 1) => r(pale ? '#fff3b8' : '#ffd15c', x - 2, y - 2, w + 4, h + 4), (c, x, y, a, b) => e(pale ? '#fff3b8' : '#ffd15c', x, y, a + 2, b + 2)), x, y, m.side < 0, false, sx, sy);
+    }
+    stamp(id + (second ? 'white' : ''), suited(art, second), x, y, m.side < 0, false, sx, sy);
     if (!away) weapon(p, height);
   }
   function boss(b, chapter, practising) {
     const m = actors.get('boss') || { stride: 0, go: 0, side: 1, squash: 0, thrown: 0, raised: 0 },
-      step = m.go > .4 ? 1 + Math.floor(m.stride / 9) % 2 : 0, pose = m.raised > 0 ? 'up' : m.thrown > 0 ? 'out' : practising ? 'rest' : b.grace <= 0 && b.stun <= 0 && b.cd < .3 ? 'up' : 'rest',
+      step = m.go > .4 ? 1 + Math.floor(m.stride / 9) % 2 : 0, pose = game.bossSlam?.phase === 'windup' && b.who === 'trump' ? 'fired' : m.raised > 0 ? 'up' : m.thrown > 0 ? 'out' : practising ? 'rest' : b.grace <= 0 && b.stun <= 0 && b.cd < .3 ? 'up' : 'rest',
       x = X(b.x) + recoil(m, 'sx', 3), foot = Y(b.y + 20) + recoil(m, 'sy', 2);
-    shadow(x, foot, 15);
+    const big = 1 + VoidCast.EGO.boss.size * (b.swell || 0);
+    shadow(x, foot, Math.round(15 * big));
     // The sprite faces left, toward its throwing arm.
-    stamp('boss' + (b.who || chapter) + step + pose, b.who ? FIGURES[b.who].boss(step, pose) : bossArts[chapter - 1](step, pose), x - m.side * Math.round(Math.sin(m.squash * Math.PI) * 3), foot - (step ? 1 : Math.sin(clock * 5) > .3 ? 1 : 0), m.side > 0, b.flash > .04);
+    stamp('boss' + (b.who || chapter) + step + pose, b.who ? FIGURES[b.who].boss(step, pose) : bossArts[chapter - 1](step, pose), x - m.side * Math.round(Math.sin(m.squash * Math.PI) * 3), foot - (step ? 1 : Math.sin(clock * 5) > .3 ? 1 : 0), m.side > 0, b.flash > .04, big, big);
   }
   function barrel(e, x, y) {
     const c = Math.cos(e.face), s = Math.sin(e.face);
@@ -409,6 +433,9 @@ const VoidArt = (() => {
         const w = k < .45 ? 3 : k < .75 ? 2 : 1;
         box('#cfd4ea', x, y - w, w, w);
         box('#8b93b8', x, y, w, 1);
+      } else if (q.kind === 'ear' || q.kind === 'cap') {
+        shadow(X(q.x), Y(q.y), 5);
+        if (k < .75 || Math.floor(q.age * 30) % 2) stamp(q.kind, q.kind === 'ear' ? earArt : capArt, x, y, q.kind === 'ear' && Math.floor(q.age * 9) % 2 > 0);
       } else if (k < .6 || Math.floor(q.age * 30) % 2) {
         shadow(X(q.x), Y(q.y), 9);
         stamp('fallen', fallenArt, x, y, q.spin < 0);
@@ -469,7 +496,7 @@ const VoidArt = (() => {
   function warning(h) {
     if (h.done) return;
     if (h.mine) return mine(h);
-    if (h.ally) return friendly(h);
+    if (h.ally && !h.both) return friendly(h);
     const x = X(h.x), y = Y(h.y), radius = h.r / cell, k = clamp(1 - h.t / h.max, 0, 1), hot = h.t < .5 && Math.floor(h.t * 14) % 2;
     oval(hot ? '#ff6a4a60' : '#ff5a4030', x, y, Math.round(radius), Math.round(radius));
     ring('#ff7a55', x, y, radius, 2, 6);
@@ -518,7 +545,79 @@ const VoidArt = (() => {
     const x = X(pool.x), y = Y(pool.y), a = Math.round(pool.r / cell * Math.min(1, pool.life * 2));
     oval('#1d1420c8', x, y, a, a); oval('#4b3550c0', x, y - 1, Math.max(1, a - 2), Math.max(1, a - 2)); oval('#8a6f9480', x - Math.round(a * .3), y - Math.round(a * .35), Math.round(a * .3), Math.max(1, Math.round(a * .12)));
   }
+  // --- Arena objects --------------------------------------------------------
+  // Walls take the material of the stage: podium wood, containers, concrete, ice, stone.
+  const WALLS = [['#7a4a2c', '#a06a40', '#54301c'], ['#b5532e', '#d9794a', '#7d351d'], ['#6d6a7c', '#928fa3', '#4a4757'], ['#7fb4d6', '#c4e6f7', '#4f80a6'], ['#8a8f86', '#b9beb0', '#5f645d']];
+  // A box seen slightly from above: `w` by `d` is the exact floor area, `tall` is the front face.
+  function block(r, w, d, tall, [side, topColor, dark]) {
+    const x = -Math.floor(w / 2);
+    r(topColor, x, -d - tall, w, d);
+    r(side, x, -tall, w, tall);
+    r(dark, x, -2, w, 2);
+    return x;
+  }
+  function thing(o, chapter) {
+    const x = X(o.x), w = Math.round((o.w || o.r * 2) / cell), d = Math.round((o.h || o.r * 2) / cell), foot = Y(o.y + (o.h / 2 || o.r)), hit = o.flash > .04;
+    if (o.kind === 'pillar') {
+      shadow(x, foot - 4, Math.round(w / 2) + 3);
+      const [side, light, dark] = WALLS[chapter - 1];
+      stamp('pillar' + chapter + w, (r, e) => {
+        const half = Math.floor(w / 2);
+        e(dark, 0, -6, half, 6);
+        r(side, -half + 3, -46, half * 2 - 5, 40); r(light, -half + 4, -46, 4, 40); r(dark, half - 6, -46, 4, 40);
+        e(dark, 0, -7, half - 3, 3);
+        e(light, 0, -47, half, 6); e(side, 0, -47, half - 3, 4);
+      }, x, foot);
+    } else if (o.kind === 'wall') {
+      stamp('wall' + chapter + w + 'x' + d, r => {
+        const colors = WALLS[chapter - 1], at = block(r, w, d, 12, colors);
+        for (let i = 6; i < w; i += 9) r(colors[2], at + i, -12, 1, 10);
+        r(CREAM, at, -d - 12, w, 1);
+      }, x, foot);
+    } else if (o.kind === 'crate') {
+      stamp('crate' + w + 'x' + d + (o.hp < 6), r => {
+        const at = block(r, w, d, 11, ['#a8703c', '#cf9a58', '#6e4522']);
+        for (let j = 4; j < d; j += 6) r('#a8703c', at, -d - 11 + j, w, 1);
+        r('#e4b877', at, -d - 11, w, 1); r('#6e4522', at + 3, -11, 2, 9); r('#6e4522', at + w - 5, -11, 2, 9); r('#6e4522', at, -6, w, 1);
+        if (o.hp < 6) for (let i = 0; i < 9; i++) r(INK, at + Math.floor(w / 2) - 4 + i, -d - 6 + [0, 2, 1, 4, 3, 6, 5, 8, 7][i], 2, 2);
+      }, x, foot, false, hit);
+    } else if (o.kind === 'barrel') {
+      shadow(x, foot - 2, 10);
+      stamp('keg', keg, x, foot, false, hit);
+    } else if (o.kind === 'barrier') {
+      if (o.rise > 0) return;
+      const fade = o.life < 1 && Math.floor(o.life * 12) % 2;
+      stamp('barrier' + w + 'x' + d + (o.hp < 8), r => {
+        const at = block(r, w, d, 16, ['#b8643a', '#d98a58', '#7c3d22']);
+        for (let j = 0; j < 16; j += 4) { r('#7c3d22', at, -16 + j, w, 1); for (let i = j % 8 ? 3 : 7; i < w; i += 8) r('#7c3d22', at + i, -16 + j, 1, 4); }
+        r('#f2b98c', at, -d - 16, w, 1);
+        if (o.hp < 8) for (let i = 0; i < 8; i++) r(INK, at + Math.floor(w / 2) - 3 + i, -14 + [0, 3, 1, 5, 4, 8, 6, 10][i], 2, 2);
+      }, x, foot, false, hit || fade);
+    }
+  }
+  const keg = (r, e) => {
+    e('#8e2b2b', 0, -3, 8, 3); r('#c43d38', -8, -20, 17, 17); r('#e8706a', -6, -20, 3, 17); r('#8e2b2b', 6, -20, 3, 17);
+    r('#3a3d4a', -8, -17, 17, 2); r('#3a3d4a', -8, -6, 17, 2);
+    e('#e8706a', 0, -20, 8, 3); e('#8e2b2b', 0, -20, 5, 1);
+    r('#ffd15c', -3, -14, 7, 7); r(INK, 0, -13, 1, 3); r(INK, 0, -9, 1, 1);
+  };
+  // Drawn under everything that stands: springboards, and where a wall is about to rise.
+  function flat(o) {
+    const x = X(o.x), y = Y(o.y);
+    if (o.kind === 'pad') {
+      const ready = o.wait <= 0, a = Math.round(o.r / cell), beat = ready ? Math.floor(clock * 4) % 3 : 0;
+      oval(INK, x, y + 1, a + 1, Math.round(a * .7) + 1); oval(ready ? '#2f6fb0' : '#4a5164', x, y, a, Math.round(a * .7)); oval(ready ? '#5fb0e8' : '#666d80', x, y - 1, a - 3, Math.round(a * .7) - 3);
+      for (let n = 0; n < 2; n++) for (let i = -4; i <= 4; i++) box(ready ? '#fff6d8' : '#8b92a5', x + i, y - 3 + n * 5 + Math.abs(i) - beat, 1, 2);
+    } else if (o.kind === 'barrier' && o.rise > 0) {
+      const w = Math.round(o.w / cell), h = Math.round(o.h / cell), at = x - Math.floor(w / 2), up = y - Math.floor(h / 2), k = 1 - o.rise / VoidObjects.RULES.barrierRise;
+      box('#ff9a5a30', at, up, w, h);
+      box('#ff9a5a70', at, up + Math.round(h * (1 - k)), w, Math.round(h * k));
+      for (let i = 0; i < w; i += 6) { box('#ffd27a', at + i, up, 3, 1); box('#ffd27a', at + i, up + h - 1, 3, 1); }
+      for (let i = 0; i < h; i += 6) { box('#ffd27a', at, up + i, 1, 3); box('#ffd27a', at + w - 1, up + i, 1, 3); }
+    }
+  }
   function missile(h) {
+    if (h.kind === 'barrel') { if (!h.done) stamp('keg', keg, X(h.x), Y(h.y + 15), false, Math.floor(h.t * 12) % 2 === 0); return; }
     if (h.kind === 'mine' || ['poop', 'blast'].includes(h.kind) && game.duel) return;
     if (!h.done && h.t < .42) stamp('missile', missileArt, X(h.x), Y(h.y - h.t * 900));
   }
@@ -568,6 +667,7 @@ const VoidArt = (() => {
     left = Math.floor((camera.x - camera.viewWidth / 2) / cell) - 7;
     top = Math.floor((camera.y - camera.viewHeight / 2) / cell) - 7;
     if (game.chapter === 2) belts();
+    for (const o of room.objects || []) flat(o);
     for (const z of room.fields) field(z);
     for (const pool of room.puddles) puddle(pool, game);
     for (const h of room.hazards) warning(h);
@@ -583,6 +683,7 @@ const VoidArt = (() => {
       oval('#0b0d22b0', X(p.x), Y(p.y + 13), 7, 2);
     }
     const list = room.mobs.filter(e => e.hp > 0 && IMP[e.type]).map(e => [e.y, () => mob(e, game.chapter)]);
+    for (const o of room.objects || []) if (o.kind !== 'pad') list.push([o.y + (o.h / 2 || o.r) - 13, () => thing(o, game.chapter)]);
     for (const c of room.clones) list.push([c.y, () => { g.globalAlpha = .45; hero(c); g.globalAlpha = 1; }]);
     if (game.boss && !game.boss.dead) list.push([game.boss.y + 8, () => boss(game.boss, game.chapter, game.mode === 'bossPractice' || game.pausedFrom === 'bossPractice')]);
     heroes.forEach(({ hunter, height, visible }, i) => {

@@ -430,6 +430,13 @@ function draw() {
     }
     text((z.kind === 'settle' ? 'SETTLEMENT' : z.kind === 'pull' ? 'PULL' : 'SLOW ZONE') + ' ' + z.life.toFixed(1) + 's', z.x, z.y - z.r + 20, 11, '#ffe9ab', 'center', true);
   }
+  if (!pixels) for (const o of r.objects || []) {
+    const color = { wall: '#8a8792', pillar: '#a5a2b0', crate: '#c08a4c', barrel: '#d0453f', barrier: '#c8703f', pad: '#5fb0e8' }[o.kind];
+    ctx.save();
+    if (o.rise > 0) ctx.globalAlpha = .35;
+    if (o.w) { ctx.fillStyle = color; ctx.fillRect(o.x - o.w / 2, o.y - o.h / 2, o.w, o.h); } else ellipse(o.x, o.y, o.r, o.r, color);
+    ctx.restore();
+  }
   if (!pixels) drawShockwave();
   if (!pixels) for (const h of r.hazards) {
     ellipse(h.x, h.y, h.r, h.r, h.done ? '#ffb97566' : '#ff725020');
@@ -463,7 +470,7 @@ function draw() {
   }
   const heroes = g.hunters().map(hunter => ({
     hunter,
-    height: Math.sin(hunter.jump / PLAYER_ABILITIES.jump.duration * Math.PI) * 34,
+    height: Math.sin(hunter.jump / (hunter.leap || PLAYER_ABILITIES.jump.duration) * Math.PI) * (hunter.leap ? 58 : 34),
     visible: hunter.hp > 0 && (g.mode === 'reward' || hunter.inv <= 0 || Math.floor(hunter.inv * 14) % 2 === 0 || g.mode.startsWith('tutorial'))
   }));
   if (pixels) {

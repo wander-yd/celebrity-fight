@@ -5,6 +5,7 @@ vm.createContext(env);
 vm.runInContext(fs.readFileSync('dist/weapon.js', 'utf8'), env);
 vm.runInContext(fs.readFileSync('dist/actor-state.js', 'utf8'), env);
 vm.runInContext(fs.readFileSync('dist/projectile.js', 'utf8'), env);
+vm.runInContext(fs.readFileSync('dist/arena-objects.js', 'utf8'), env);
 vm.runInContext(fs.readFileSync('dist/effects.js', 'utf8'), env);
 vm.runInContext(fs.readFileSync('dist/characters.js', 'utf8'), env);
 vm.runInContext(fs.readFileSync('dist/boss-skills.js', 'utf8'), env);
@@ -110,7 +111,7 @@ test('pause freezes contact timers and chapter, debug, practice, reward, death a
   assert.equal(g.landingContacts.get(e.id).remaining, remaining);
   g.pause(); ticks(g, 17);
   assert.equal(g.player.hp, 5);
-  for (const reset of [g => g.setupChapter(), g => g.debugJump(2, true), g => g.practice(), g => g.beginReward(), g => g.newRun(), g => { g.player.hp = 1; g.player.inv = 0; g.hurt(); }]) {
+  for (const reset of [g => g.setupChapter(), g => g.debugJump(2, true), g => g.practice(), g => g.beginReward(), g => g.newRun(), g => { g.player.ear = 0; g.player.hp = 1; g.player.inv = 0; g.hurt(); }]) {
     const { g } = fresh(true);
     assert.equal(g.landingContacts.size, 1);
     reset(g);

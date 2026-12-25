@@ -21,7 +21,8 @@ const VoidProjectile = Object.freeze({
       bullet.x += bullet.vx * dt;
       bullet.y += bullet.vy * dt;
       bullet.life -= dt;
-      const struck = arena.bodies().find(hunter => distance(bullet, hunter) < bullet.r + hunter.r && hunter.jump <= 0);
+      if (VoidObjects.struck(arena, bullet, VoidObjects.RULES.bulletDamage)) bullet.life = 0;
+      const struck = bullet.life > 0 && arena.bodies().find(hunter => distance(bullet, hunter) < bullet.r + hunter.r && hunter.jump <= 0);
       if (struck) {
         arena.hurt(struck);
         if (bullet.kind === 'urine') arena.room.effects.push(VoidEffects.create(bullet.x, bullet.y, 18, '#ffe66b', true));
@@ -47,7 +48,8 @@ const VoidProjectile = Object.freeze({
       if (hazard.t <= 0 && !hazard.done) {
         hazard.done = true;
         arena.effect(hazard.x, hazard.y, hazard.r, hazard.kind === 'poop' ? '#af8c65' : '#ffb17e');
-        if (!hazard.ally) for (const hunter of arena.bodies()) if (distance(hazard, hunter) < hazard.r + 14) arena.hurt(hunter);
+        VoidObjects.blast(arena, hazard.x, hazard.y, hazard.r);
+        if (!hazard.ally || hazard.both) for (const hunter of arena.bodies()) if (distance(hazard, hunter) < hazard.r + 14) arena.hurt(hunter);
         for (const target of arena.targets()) if (target.id !== hazard.ownerId && distance(hazard, target) < hazard.r + target.r && (!arena.duel || hazard.ally))
           arena.damage(target, hazard.ally || (target.type === 'boss' ? 5 : 9), 'hazard');
         if (hazard.kind === 'poop') arena.room.puddles.push({ x: hazard.x, y: hazard.y, r: hazard.r, life: 3.5 });

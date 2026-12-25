@@ -23,8 +23,17 @@ const VoidAI = (() => {
       if (body.x > ARENA.right - margin) move.x -= (body.x - ARENA.right + margin) / 40;
       if (body.y < ARENA.top + margin) move.y += (ARENA.top + margin - body.y) / 40;
       if (body.y > ARENA.bottom - margin) move.y -= (body.y - ARENA.bottom + margin) / 40;
+      // Walk around what stands in the way.
+      const n = Math.hypot(move.x, move.y);
+      if (n > .1 && !(body.jump > 0)) {
+        const at = VoidObjects.way(game.room, body, { x: body.x + move.x / n * 90, y: body.y + move.y / n * 90 }), to = away(body, at);
+        move.x = to.x * n;
+        move.y = to.y * n;
+      }
       return move;
     }
+    const barrels = game => (game.room.objects || []).filter(o => o.kind === 'barrel');
+    const burning = game => game.room.hazards.filter(h => h.both && !h.done);
     function hunter(game, slot, dt) {
       const me = game.hunters()[slot], boss = game.boss, m = mind(slot, game), rest = { mx: 0, my: 0 };
       if (!me || me.hp <= 0 || !boss || boss.dead) return rest;
@@ -32,7 +41,7 @@ const VoidAI = (() => {
       if (m.swap <= 0) { m.turn *= -1; m.swap = 1.2 + random() * 2.4; m.eager = random(); m.aim = (random() - .5) * .5; }
       const { attack } = VoidCast.find(me.who).hunter, ranged = attack.kind === 'throw',
         // A guard that gets close comes before the Boss.
-        guard = game.room.mobs.filter(e => e.hp > 0 && away(me, e).d < 125).sort((a, b) => away(me, a).d - away(me, b).d)[0], focus = guard || boss;
+        guard = game.room.mobs.filter(e => e.hp > 0 && away(me, e).d < 125 && !game.shieldBlocks(e, me)).sort((a, b) => away(me, a).d - away(me, b).d)[0];
       const to = away(me, boss), reach = ranged ? attack.reach : attack.range + boss.r, slam = game.bossSlam, move = { x: 0, y: 0 };
       let jumpPressed = false;
       const ready = me.jumpCd <= 0 && me.jump <= 0;
@@ -53,7 +62,7 @@ const VoidAI = (() => {
         if (d < 40 && ready && m.eager > .55) jumpPressed = true;
       }
       for (const h of game.room.hazards) {
-        if (h.done || h.ally || !h.mine && h.max - h.t < REACTION) continue;
+        if (h.done || h.ally && !h.both || !h.mine && h.max - h.t < REACTION) continue;
         const out = away(h, me);
         if (h.mine) { if (out.d < h.mine.trigger + 38) { move.x += out.x * 2; move.y += out.y * 2; } continue; }
         if (out.d < h.r + 34) { move.x += out.x * 3; move.y += out.y * 3; if (h.t < .16 && out.d < h.r + 12 && ready) jumpPressed = true; }
@@ -88,7 +97,7 @@ const VoidAI = (() => {
         }
       } else m.slam = 0;
       // Stomp for its own sake now and then, more often with landing upgrades.
-      const landings = me.items.filter(id => ['settle', 'landing', 'pull', 'chain', 'clone', 'rush'].includes(id)).length + (ranged ? 0 : .5);
+      const landings = me.items.filter(id => ['settle', 'landing', 'pull', 'chain', 'clone', 'rush'].includes(id)).length + (ranged ? 0 : .5) + (game.room.mobs.some(e => game.shieldBlocks(e, me) && away(me, e).d < 110) ? 3 : 0);
       if (ready && !slam && to.d < 150 && to.d > 50 && random() < dt * (.25 + landings * .5)) { jumpPressed = true; m.leap = .5; }
       if ((m.leap = Math.max(0, (m.leap || 0) - dt)) > 0) { move.x = to.x * 2; move.y = to.y * 2; }
       // Keep apart from the teammate.
@@ -97,7 +106,9 @@ const VoidAI = (() => {
         if (gap.d < 70) { move.x += gap.x * .8; move.y += gap.y * .8; }
       }
       inside(game, me, move);
-      const n = Math.max(1, Math.hypot(move.x, move.y)), throws = me.items.includes('bounce'), at = away(me, focus);
+      // A barrel beside the Boss is a better target than the Boss, from a safe distance.
+      const bomb = barrels(game).find(o => away(o, boss).d < 85 && away(me, o).d < reach && away(me, o).d > 60), aimed = guard || bomb || boss;
+      const n = Math.max(1, Math.hypot(move.x, move.y)), throws = me.items.includes('bounce'), at = away(me, aimed);
       return { mx: move.x / n, my: move.y / n, aimAngle: Math.atan2(at.y, at.x) + m.aim * (ranged ? .25 : .4), attack: at.d < reach + 4 - (guard && !ranged ? 10 : 0) || throws && to.d < 260, jumpPressed };
     }
     function boss(game, dt) {
@@ -115,6 +126,10 @@ const VoidAI = (() => {
         const gap = away(h, me);
         if (gap.d < 150) { move.x += gap.x * 1.2; move.y += gap.y * 1.2; }
       }
+      for (const o of [...barrels(game), ...burning(game)]) {
+        const gap = away(o, me), far = o.both ? o.r + 40 : 110;
+        if (gap.d < far) { move.x += gap.x * (o.both ? 3 : .8); move.y += gap.y * (o.both ? 3 : .8); }
+      }
       inside(game, me, move);
       const n = Math.max(1, Math.hypot(move.x, move.y));
       out.mx = move.x / n;
@@ -123,7 +138,7 @@ const VoidAI = (() => {
       if (m.idle > 0 || me.stun > 0 || game.bossSlam) return out;
       const airborne = game.bodies().every(h => h.jump > 0);
       if (cd.slam <= 0 && near < slamAt && !airborne) out.slam = true;
-      else if (cd.strike <= 0 && to.d < 420 && !(kit.strike.kind === 'guards' && game.room.mobs.length >= kit.strike.cap - 1)) out.jumpPressed = true;
+      else if (cd.strike <= 0 && to.d < 420 && !(kit.strike.kind === 'guards' && !kit.strike.wall && game.room.mobs.length >= kit.strike.cap - 1)) out.jumpPressed = true;
       else if (cd.volley <= 0 && near < 330) out.attack = true;
       if (out.slam || out.jumpPressed || out.attack) m.idle = .3 + random() * .5;
       return out;

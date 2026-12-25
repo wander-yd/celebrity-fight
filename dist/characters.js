@@ -4,11 +4,20 @@
 // the Boss. Numbers and texts live here; weapon.js, core.js and boss-skills.js
 // carry them out. Edit a character here without touching the rules.
 const VoidCast = (() => {
+  // Donald Trump, as Hunter and in the campaign: each hit makes him bigger, and a full
+  // count puts the hat on. `effect` is 'double' (double damage) or 'invincible'.
+  const EGO = Object.freeze({
+    hits: 20, reach: .2, hat: Object.freeze({ seconds: 6, effect: 'double' }),
+    // Going down costs the ear instead. It grows back after a Boss, or after a round without it.
+    earHearts: 2,
+    // As the Boss: each heart he takes makes him and his shockwave bigger, up to `steps`.
+    boss: Object.freeze({ steps: 5, size: .06, reach: .07, shove: 90 })
+  });
   const CAST = [
     {
       id: 'trump', name: 'Donald Trump', short: 'TRUMP',
       hunter: {
-        role: 'Close-range brawler', speed: 220, hearts: 6,
+        role: 'Grows with every hit', speed: 220, hearts: 5,
         // Same swing as the campaign.
         attack: { kind: 'swing', damage: 4, range: 94, arc: Math.PI * 2 / 3, cycle: .42, windup: .12, impact: .20, knock: 9 },
         third: { kind: 'check', damage: 2, speed: 470, life: .6 },
@@ -16,18 +25,21 @@ const VoidCast = (() => {
         skills: [
           ['Cash Slam', 'A wide swing that knocks the Boss back.'],
           ['Every 3rd attack', 'Throws a check for 2 damage, so distance does not stop you.'],
-          ['Landing', 'Stuns the Boss twice as long as anyone else.']
+          ['Landing', 'Stuns the Boss twice as long as anyone else.'],
+          ['MAGA Hat', `Every hit makes him bigger, with more reach. ${EGO.hits} hits put the hat on: double damage for ${EGO.hat.seconds} seconds.`],
+          ['The Ear', `Going down costs him an ear instead, and he gets up with ${EGO.earHearts} hearts. It grows back after a round without it.`]
         ]
       },
       boss: {
-        role: 'Shockwaves and bodyguards', health: 0.92, speed: 175,
+        role: 'Walls, minions, and a growing ego', health: 0.87, speed: 175,
         volley: { kind: 'fan', name: 'Tariffs', cooldown: 1.6, shots: 5, spread: .3, speed: 205, art: 'urine' },
-        strike: { kind: 'guards', name: 'Bodyguards', short: 'GUARDS', cooldown: 6, count: 2, cap: 4 },
-        slam: { kind: 'wave', name: 'Shockwave', short: 'SLAM', cooldown: 4.5, windup: .6, reach: 220, speed: 320, thickness: 8 },
+        strike: { kind: 'guards', name: 'Border Wall', short: 'WALL', cooldown: 6, count: 2, cap: 4, wall: true },
+        slam: { kind: 'wave', name: 'You\'re Fired', short: 'FIRED', cooldown: 4.5, windup: .6, reach: 220, speed: 320, thickness: 8 },
         skills: [
           ['Tariffs', 'Five gold coins in a fan toward the nearest Hunter.'],
-          ['Bodyguards', 'Calls two guards that chase Hunters. Four at most.'],
-          ['Shockwave', 'A wide ring around you. Hunters must jump it.']
+          ['Border Wall', 'A wall rises between the Hunters, and two minions come: a guard, a chaser or a shooter.'],
+          ['You\'re Fired', 'A wide ring that throws Hunters out. They must jump it.'],
+          ['Growing Ego', 'Every heart he takes makes him and his ring bigger.']
         ]
       }
     },
@@ -70,7 +82,7 @@ const VoidCast = (() => {
         ]
       },
       boss: {
-        role: 'Charges and walls', health: 1.3, speed: 170,
+        role: 'Charges and walls', health: 1.5, speed: 170,
         volley: { kind: 'burst', name: 'Honey Shots', short: 'HONEY', cooldown: 1.5, shots: 6, speed: 310 },
         strike: { kind: 'wall', name: 'Great Wall', short: 'WALL', cooldown: 4.6, radius: 44, delay: .95, count: 7, gap: 78 },
         slam: { kind: 'charge', name: 'Charge', cooldown: 4.2, windup: .42, distance: 360, speed: 720 },
@@ -85,7 +97,7 @@ const VoidCast = (() => {
       id: 'khamenei', name: 'Mojtaba Khamenei', short: 'KHAMENEI',
       hunter: {
         role: 'Drones and air strikes', speed: 215, hearts: 5,
-        attack: { kind: 'throw', shot: 'drone', damage: 2.7, speed: 235, life: 1.9, cycle: .85, windup: .15, impact: .25, turn: 3.2, reach: 330 },
+        attack: { kind: 'throw', shot: 'drone', damage: 2.5, speed: 235, life: 1.9, cycle: .85, windup: .15, impact: .25, turn: 3.2, reach: 330 },
         third: { kind: 'twin' },
         landing: { kind: 'airstrike', radius: 70, delay: .8, damage: 5 },
         skills: [
@@ -95,7 +107,7 @@ const VoidCast = (() => {
         ]
       },
       boss: {
-        role: 'Bullets and missiles', health: 1.35, speed: 180,
+        role: 'Bullets and missiles', health: 1.45, speed: 180,
         volley: { kind: 'ring', name: 'Volley', cooldown: 1.3 },
         strike: { kind: 'missile', name: 'Missile', cooldown: 3.2 },
         slam: { kind: 'wave', name: 'Shockwave', short: 'SLAM', cooldown: 4.5, windup: .55, reach: 190, speed: 300, thickness: 8 },
@@ -120,7 +132,7 @@ const VoidCast = (() => {
         ]
       },
       boss: {
-        role: 'Mines and a long charge', health: .96, speed: 175,
+        role: 'Mines and a long charge', health: 1.05, speed: 175,
         volley: { kind: 'double', name: 'Cold Front', short: 'FRONT', cooldown: 1.9, shots: 8, slow: 115, fast: 185 },
         strike: { kind: 'mines', name: 'Minefield', short: 'MINES', cooldown: 5, count: 3, cap: 7, radius: 62, trigger: 44, fuse: .55, life: 12 },
         slam: { kind: 'charge', name: 'Bear Ride', short: 'BEAR', cooldown: 5, windup: .65, distance: 430, speed: 600 },
@@ -160,5 +172,5 @@ const VoidCast = (() => {
   const find = id => CAST.find(c => c.id === id);
   // Anything unknown, such as an odd network message, becomes the default.
   const valid = (id, fallback) => find(id) ? id : fallback;
-  return Object.freeze({ CAST, find, valid, DEFAULTS: Object.freeze({ boss: 'khamenei', hunter: 'trump' }) });
+  return Object.freeze({ CAST, EGO, find, valid, DEFAULTS: Object.freeze({ boss: 'khamenei', hunter: 'trump' }) });
 })();

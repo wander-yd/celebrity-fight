@@ -13,7 +13,7 @@ const VoidBossSkills = Object.freeze({
   // The three skills of a player-controlled Boss. Campaign Bosses use only `fire`.
   beginSlam(arena, boss, rules, target) {
     const face = Math.atan2(target.y - boss.y, target.x - boss.x);
-    arena.bossSlam = { kind: rules.kind, phase: 'windup', x: boss.x, y: boss.y, t: rules.windup, windup: rules.windup, r: 0, reach: rules.reach || rules.distance,
+    arena.bossSlam = { kind: rules.kind, phase: 'windup', x: boss.x, y: boss.y, t: rules.windup, windup: rules.windup, r: 0, reach: (rules.reach || rules.distance) * (1 + VoidCast.EGO.boss.reach * (boss.swell || 0)),
       thickness: rules.thickness || 0, face, hits: [], again: arena.bossOwns('quake') };
   },
   tickSlam(arena, dt, distance) {
@@ -37,6 +37,7 @@ const VoidBossSkills = Object.freeze({
     let blocked = false;
     if (slam.kind === 'charge') {
       const from = { x: boss.x, y: boss.y };
+      VoidObjects.ram(arena, boss);
       arena.push(boss, slam.face, rules.speed * dt);
       blocked = distance(from, boss) < rules.speed * dt * .3;
     }
@@ -46,9 +47,15 @@ const VoidBossSkills = Object.freeze({
       const reached = slam.kind === 'charge' ? distance(boss, hunter) < boss.r + hunter.r + 4 : Math.abs(distance(slam, hunter) - slam.r) < hunter.r + rules.thickness;
       if (!reached) return;
       slam.hits.push(slot);
+      const hearts = hunter.hp;
       arena.hurt(hunter);
+      if (boss.who === 'trump' && hunter.hp < hearts && arena.duel) {
+        arena.push(hunter, Math.atan2(hunter.y - slam.y, hunter.x - slam.x), VoidCast.EGO.boss.shove);
+        arena.label(hunter.x, hunter.y - 66, "YOU'RE FIRED", '#ff8a7a');
+      }
     });
     if (slam.r < slam.reach && !blocked) return;
+    if (blocked) VoidObjects.crash(arena, boss, slam.face);
     if (arena.bossOwns('mines') && !slam.again) for (let i = 0; i < 4; i++) {
       const a = slam.face + Math.PI / 4 + i * Math.PI / 2;
       arena.hazard(boss.x + Math.cos(a) * 105, boss.y + Math.sin(a) * 105, 46, .9, 'blast', { ownerId: boss.id });
@@ -114,6 +121,14 @@ const VoidBossSkills = Object.freeze({
       line(target, face);
       if (extra) line(others[0] || target, face + Math.PI / 2);
     } else if (rules.kind === 'guards') {
+      if (rules.wall) {
+        // Splits the target from the nearest teammate, or cuts off a lone Hunter's way out.
+        const mate = others.sort((a, b) => Math.hypot(a.x - target.x, a.y - target.y) - Math.hypot(b.x - target.x, b.y - target.y))[0],
+          split = mate && Math.hypot(mate.x - target.x, mate.y - target.y) > 90, a = split ? Math.atan2(mate.y - target.y, mate.x - target.x) : Math.atan2(target.y - boss.y, target.x - boss.x),
+          far = split ? Math.hypot(mate.x - target.x, mate.y - target.y) / 2 : 70, across = Math.abs(Math.sin(a)) > Math.abs(Math.cos(a));
+        VoidObjects.raise(arena, target.x + Math.cos(a) * far, target.y + Math.sin(a) * far, across);
+        if (extra) VoidObjects.raise(arena, target.x - Math.cos(a) * 70, target.y - Math.sin(a) * 70, across);
+      }
       const room = rules.cap + (extra ? 1 : 0) - arena.room.mobs.length;
       for (let i = 0; i < Math.min(room, rules.count + (extra ? 1 : 0)); i++) arena.callGuard(near(boss, 45));
     } else if (rules.kind === 'mines') {

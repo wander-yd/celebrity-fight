@@ -58,11 +58,13 @@ const VoidWeapon = (() => {
       const landslide = arena.has('landslide');
       if (landslide) rules = { ...rules, range: rules.range * VoidUpgrades.RULES.spinReach, arc: Math.PI * 2 };
       if (third && kit.third.kind === 'spin') rules = { ...rules, range: kit.third.range, arc: Math.PI * 2 };
+      const ego = !clone && arena.isTrump(origin) && (origin.hat > 0 || origin.size > 0);
+      if (ego) rules = { ...rules, range: rules.range * arena.egoReach(origin), damage: rules.damage * arena.hatPower(origin) };
       room.swings.push({
         x: origin.x, y: origin.y, face, r: rules.range,
         life: base.trailDuration, max: base.trailDuration, clone, ...kit || landslide ? { arc: rules.arc } : {}
       });
-      let echoUsed = false;
+      let echoUsed = false, struck = 0;
       const inCone = p => dist(origin, p) < rules.range + (p.r || 0) &&
         Math.abs(angleDiff(Math.atan2(p.y - origin.y, p.x - origin.x), face)) <= rules.arc / 2;
       const candidates = arena.targets().filter(e => inCone(e)).sort((a, b) => dist(origin, a) - dist(origin, b));
@@ -72,6 +74,7 @@ const VoidWeapon = (() => {
         } else {
           arena.record(enemy, clone ? 'clone' : 'melee');
           arena.damage(enemy, rules.damage, clone ? 'clone' : 'melee');
+          struck++;
           if (rules.knock) arena.knock(enemy, origin, rules.knock);
         }
         if (arena.has('bounce') && !echoUsed) {
@@ -79,6 +82,8 @@ const VoidWeapon = (() => {
           echoUsed = true;
         }
       }
+      VoidObjects.swing(arena, inCone, rules.damage);
+      if (struck && !clone) arena.feedEgo(origin, struck);
       if (third && !clone && kit.third.kind === 'toss') arena.toss(origin, kit);
       if (!clone && arena.owns(origin, 'bounce')) arena.throwCheck(origin);
       if (!clone) arena.events.push('swing');

@@ -4,36 +4,83 @@
 // r(colour, x, y, width, height) and e(colour, x, y, radiusX, radiusY).
 const VoidSprites = (() => {
   const INK = '#141226', CREAM = '#fff6d8';
-  function heroArt(frame, away) {
+  // How much wider and taller Donald's body and head get at each size.
+  const GROWTH = [[0, 0, 0, 0], [2, 1, 1, 1], [4, 2, 2, 2], [7, 4, 4, 3]];
+  // Rows of dots for each letter on the cap, with its distance from the left.
+  const LETTERS = [[0, '10001 11011 10101 10001 10001'], [6, '010 101 111 101 101'], [10, '111 100 101 101 111'], [14, '010 101 111 101 101']];
+  const capText = (r, left, top, mirror) => {
+    for (const [at, rows] of LETTERS) rows.split(' ').forEach((row, y) => [...row].forEach((on, i) => {
+      if (on === '1') r('#fff', left + (mirror ? 16 - at - i : at + i), top + y, 1, 1);
+    }));
+  };
+  // Moves everything outward from a middle that keeps its size, so pixels stay whole.
+  const swell = (r, low, high, wide, base, tall) => (c, x, y, w = 1, h = 1) => {
+    const left = x <= low ? x - wide : x >= high ? x + wide : x, end = x + w, right = end <= low + 1 ? end - wide : end > high ? end + wide : end,
+      top = y < base ? y - tall : y, foot = y + h <= base ? y + h - tall : y + h;
+    r(c, left, top, right - left, foot - top);
+  };
+  // `size` 0 to 3 is how far he has blown up, `ear` 0 (gone) to 2 (whole), `cap` the
+  // red cap. `mirror` is set when the picture will be flipped, so the cap still reads.
+  function heroArt(frame, away, { size = 0, ear = 2, cap = false, mirror = false } = {}) {
+    const [wide, tall, headWide, headTall] = GROWTH[size], spread = Math.min(3, size);
     return (r0, e0) => {
-      const lift = frame === 1 || frame === 3 ? -1 : 0, r = (c, x, y, w, h) => r0(c, x, y + lift, w, h);
+      const lift = frame === 1 || frame === 3 ? -1 : 0, r1 = (c, x, y, w, h) => r0(c, x, y + lift, w, h),
+        r = swell(r1, -1, 4, wide, -10, tall), h = swell((c, x, y, w, k) => r1(c, x, y - tall, w, k), 0, 3, headWide, -22, headTall);
+      const leg = (c, x, y, w, k) => r0(c, x < 0 ? x - spread : x + spread, y, w, k);
       if (frame === 'air') {
-        r0('#1a2440', -7, -7, 5, 4); r0('#0f1426', -9, -4, 6, 1); r0('#1a2440', 3, -7, 5, 4); r0('#0f1426', 3, -4, 7, 1);
+        leg('#1a2440', -7, -7, 5, 4); leg('#0f1426', -9, -4, 6, 1); leg('#1a2440', 3, -7, 5, 4); leg('#0f1426', 3, -4, 7, 1);
       } else {
         const a = frame === 1 ? -3 : frame === 3 ? 3 : 0, l = frame === 2 ? 1 : 0, m = frame === 4 ? 1 : 0;
-        r0('#1a2440', -6 + a, -6, 5, 5 - l); r0('#1a2440', 2 - a, -6, 5, 5 - m);
-        r0('#0f1426', -7 + a, -1 - l, 6, 1); r0('#0f1426', 2 - a, -1 - m, 7, 1);
+        r0('#1a2440', -6 + a - spread, -6, 5, 5 - l); r0('#1a2440', 2 - a + spread, -6, 5, 5 - m);
+        r0('#0f1426', -7 + a - spread, -1 - l, 6, 1); r0('#0f1426', 2 - a + spread, -1 - m, 7, 1);
       }
       r('#2f4a80', -8, -16, 16, 11); r('#4365a8', -8, -16, 2, 10); r('#20345e', 5, -16, 3, 11);
+      // The belly hangs over the belt.
+      if (size > 1) { r('#2f4a80', -9, -13, 1, 7); r('#4365a8', -9, -13, 1, 6); r('#20345e', 8, -13, 1, 7); }
+      if (size > 2) { r('#4365a8', -10, -12, 1, 5); r('#20345e', 9, -12, 1, 5); r('#2f4a80', -7, -5, 14, 1); }
       r('#2f4a80', -11, -15, 3, 7); r('#ffa45f', -11, -8, 3, 2);
       if (away) {
         r('#20345e', 0, -14, 1, 9);
-        r('#ffa45f', -8, -24, 16, 8); r('#e0793f', -6, -17, 13, 1); r('#ffa45f', -10, -24, 2, 4); r('#ffa45f', 8, -24, 2, 4);
-        r('#ffd15c', -10, -34, 18, 14); r('#ffd15c', -11, -32, 21, 9); r('#ffd15c', -7, -20, 13, 1);
-        r('#fff0ac', -7, -34, 11, 1); r('#fff0ac', -10, -32, 4, 2);
-        r('#d79a2b', -8, -28, 1, 7); r('#d79a2b', -3, -30, 1, 9); r('#d79a2b', 2, -29, 1, 9); r('#d79a2b', 7, -30, 1, 8); r('#d79a2b', -10, -21, 5, 1);
+        h('#ffa45f', -8, -24, 16, 8); h('#e0793f', -6, -17, 13, 1); if (ear > 1) h('#ffa45f', -10, -24, 2, 4); h('#ffa45f', 8, -24, 2, 4);
+        h('#ffd15c', -10, -34, 18, 14); h('#ffd15c', -11, -32, 21, 9); h('#ffd15c', -7, -20, 13, 1);
+        h('#fff0ac', -7, -34, 11, 1); h('#fff0ac', -10, -32, 4, 2);
+        h('#d79a2b', -8, -28, 1, 7); h('#d79a2b', -3, -30, 1, 9); h('#d79a2b', 2, -29, 1, 9); h('#d79a2b', 7, -30, 1, 8); h('#d79a2b', -10, -21, 5, 1);
+        if (cap) {
+          h('#d93a3f', -11, -35, 21, 8); h('#d93a3f', -9, -37, 17, 2); h('#ee5c55', -8, -37, 11, 1); h('#9e2430', -11, -28, 21, 1);
+          h('#ffd15c', -3, -31, 5, 3); h('#9e2430', -4, -32, 7, 1); h('#9e2430', -1, -37, 1, 5);
+        }
         return;
       }
-      r('#f4f1e6', -2, -16, 6, 7); r('#d93a3f', 0, -16, 3, 11); r('#9e2430', 2, -14, 1, 9);
-      r('#ffa45f', -8, -29, 16, 13); r('#ffbf82', -8, -26, 3, 6); r('#e0793f', 6, -28, 2, 11); r('#e0793f', -6, -17, 13, 1);
-      r('#ffa45f', -10, -24, 2, 4); r('#e0793f', -10, -22, 1, 1);
-      r('#ffe0bd', -4, -24, 4, 2); r('#ffe0bd', 3, -24, 4, 2); r('#273b6b', -2, -24, 2, 2); r('#273b6b', 5, -24, 2, 2);
-      r('#d79a2b', -5, -26, 5, 1); r('#d79a2b', 3, -26, 4, 1); r('#e0793f', 1, -22, 2, 2); r('#7c2f2b', 0, -19, 6, 2); r('#fff', 1, -19, 4, 1);
-      r('#ffd15c', -10, -34, 17, 5); r('#ffd15c', -11, -32, 6, 6); r('#ffd15c', 5, -33, 5, 6);
-      r('#fff0ac', -7, -34, 11, 1); r('#fff0ac', -9, -33, 5, 1); r('#d79a2b', -10, -29, 9, 1); r('#d79a2b', -10, -27, 4, 1);
-      r('#ffd15c', -3, -29, 11, 1); r('#d79a2b', 7, -28, 3, 1); r('#d79a2b', 0, -32, 7, 1);
+      // The jacket no longer closes over the belly.
+      const gap = Math.ceil(wide / 2), long = 7 + tall + (size > 1 ? size : 0);
+      r1('#f4f1e6', -2 - gap, -16 - tall, 6 + gap * 2, long);
+      if (size > 1) r1('#cfd3dc', -2 - gap, -17 - tall + long, 6 + gap * 2, 1);
+      r1('#d93a3f', 0, -16 - tall, 3, 11 + tall + (size > 1 ? 1 : 0)); r1('#9e2430', 2, -14 - tall, 1, 9 + tall);
+      h('#ffa45f', -8, -29, 16, 13); h('#ffbf82', -8, -26, 3, 6); h('#e0793f', 6, -28, 2, 11); h('#e0793f', -6, -17, 13, 1);
+      if (size > 1) { h('#ffa45f', -9, -21, 1, 4); h('#e0793f', 8, -21, 1, 4); h('#e0793f', -3, -16, 8, 1); }
+      if (ear > 1) { h('#ffa45f', -10, -24, 2, 4); h('#e0793f', -10, -22, 1, 1); }
+      else if (ear > 0) h('#ffa45f', -9, -23, 1, 2);
+      else { h('#ffffff', -9, -24, 3, 4); h('#c6cedb', -8, -23, 1, 2); }
+      h('#ffe0bd', -4, -24, 4, 2); h('#ffe0bd', 3, -24, 4, 2); h('#273b6b', -2, -24, 2, 2); h('#273b6b', 5, -24, 2, 2);
+      h('#d79a2b', -5, -26, 5, 1); h('#d79a2b', 3, -26, 4, 1); h('#e0793f', 1, -22, 2, 2); h('#7c2f2b', 0, -19, 6, 2); h('#fff', 1, -19, 4, 1);
+      h('#ffd15c', -10, -34, 17, 5); h('#ffd15c', -11, -32, 6, 6); h('#ffd15c', 5, -33, 5, 6);
+      h('#fff0ac', -7, -34, 11, 1); h('#fff0ac', -9, -33, 5, 1); h('#d79a2b', -10, -29, 9, 1); h('#d79a2b', -10, -27, 4, 1);
+      h('#ffd15c', -3, -29, 11, 1); h('#d79a2b', 7, -28, 3, 1); h('#d79a2b', 0, -32, 7, 1);
+      if (!cap) return;
+      h('#d93a3f', -10, -36, 19, 8); h('#d93a3f', -8, -38, 15, 2); h('#ee5c55', -7, -38, 10, 1); h('#ee5c55', -10, -35, 1, 6); h('#9e2430', 8, -35, 1, 6);
+      h('#9e2430', -4, -28, 17, 1); h('#d93a3f', -4, -29, 17, 1); h('#ee5c55', 4, -29, 8, 1);
+      capText(r1, -9, -35 - tall - headTall + (size > 1 ? 1 : 0), mirror);
     };
   }
+  // The ear on its own, for the moment it comes off and for the display.
+  const earArt = r => {
+    r('#ffa45f', -4, -12, 7, 10); r('#ffa45f', -3, -13, 5, 12); r('#ffbf82', -4, -11, 1, 6); r('#ffbf82', -2, -13, 3, 1);
+    r('#e0793f', -2, -10, 4, 1); r('#e0793f', 1, -9, 1, 4); r('#e0793f', -2, -7, 2, 3); r('#e0793f', -1, -3, 2, 1);
+  };
+  const capArt = r => {
+    r('#d93a3f', -10, -9, 19, 7); r('#d93a3f', -8, -11, 15, 2); r('#ee5c55', -6, -11, 9, 1); r('#9e2430', 8, -8, 1, 6); r('#9e2430', -3, -2, 15, 1); r('#d93a3f', -3, -3, 15, 1);
+    capText(r, -9, -9, false);
+  };
   function bidenArt(step, arm) {
     return (r, e) => {
       const a = step === 1 ? 1 : 0, b = step === 2 ? 1 : 0;
@@ -136,7 +183,11 @@ const VoidSprites = (() => {
       r(leg, -9, -12, 8, 11 - a); r(legLit, -9, -12, 2, 11 - a); r(leg, 2, -12, 8, 11 - b); r(legLit, 2, -12, 1, 11 - b);
       r(shoe, -11, -2 - a, 10, 2); r(shoe, 2, -2 - b, 10, 2);
       r(coat, -12, -29, 24, 18); r(coat, -11, -30, 22, 1); r(lit, -12, -29, 3, 17); r(dark, 8, -29, 4, 18);
-      if (arm === 'up') {
+      if (arm === 'fired') {
+        // Straight arm, one finger: you're fired.
+        r(sleeve, -23, -31, 12, 6); r(sleeveLit, -23, -31, 12, 1); r('#f4f1e6', -25, -31, 2, 6); r(hand, -31, -32, 6, 7); r(dark, -23, -26, 11, 1);
+        r(hand, -38, -31, 8, 2); r('#e0793f', -31, -27, 5, 1); r('#e0793f', -29, -29, 1, 2); r('#ffbf82', -38, -31, 6, 1);
+      } else if (arm === 'up') {
         r(sleeve, -17, -31, 6, 6); r(sleeveLit, -17, -31, 6, 1); r(sleeve, -18, -38, 5, 8); r(sleeveLit, -18, -38, 1, 8); r(hand, -19, -43, 5, 5); prop?.(r, e);
       } else if (arm === 'out') {
         r(sleeve, -18, -29, 7, 5); r(sleeveLit, -18, -29, 7, 1); r(hand, -22, -29, 4, 5);
@@ -145,7 +196,7 @@ const VoidSprites = (() => {
       }
       r(dark, 12, -28, 4, 11); r(hand, 12, -17, 4, 4);
       chest(r, e);
-      head(r, e);
+      head(r, e, arm);
     };
   }
   // Donald at Boss size: the long tie and the hair carry him.
@@ -156,11 +207,11 @@ const VoidSprites = (() => {
       r('#f4f1e6', -5, -30, 10, 11); r('#cfd3dc', 3, -29, 1, 9); r('#d93a3f', -2, -29, 4, 20); r('#ee5c55', -2, -29, 1, 19); r('#9e2430', 1, -26, 1, 17); r('#d93a3f', -1, -9, 2, 1);
       r('#20345e', -6, -29, 1, 9); r('#20345e', 5, -29, 1, 9); r('#d93a3f', -8, -25, 2, 1); r('#f4f1e6', -8, -24, 2, 1);
     },
-    head: r => {
+    head: (r, _, arm) => {
       const o = '#ffa45f', s = '#e0793f', h = '#ffd15c', hs = '#d79a2b', hl = '#fff0ac';
       r(o, -10, -48, 20, 18); r('#ffbf82', -10, -43, 3, 9); r(s, 7, -47, 3, 17); r(s, -7, -31, 15, 1); r(o, -12, -41, 2, 5); r(s, 10, -41, 1, 4);
       r('#ffe0bd', -8, -42, 6, 3); r('#ffe0bd', 1, -42, 6, 3); r('#273b6b', -7, -42, 3, 3); r('#273b6b', 2, -42, 3, 3); r('#fff', -7, -42); r('#fff', 2, -42);
-      r(hs, -9, -44, 7, 1); r(hs, 1, -44, 7, 1); r(s, -2, -40, 2, 4); r(s, -3, -37, 4, 1); r('#7c2f2b', -5, -34, 8, 2); r('#fff', -4, -34, 6, 1); r(s, -8, -36, 1, 3); r(s, 5, -36, 1, 3);
+      r(hs, -9, -44, 7, 1); r(hs, 1, -44, 7, 1); r(s, -2, -40, 2, 4); r(s, -3, -37, 4, 1); r('#7c2f2b', -5, -34, 8, 2); r('#fff', -4, -34, 6, 1); if (arm === 'fired') { r('#7c2f2b', -6, -36, 9, 5); r('#fff', -5, -36, 7, 1); r('#d93a3f', -4, -32, 5, 1); } r(s, -8, -36, 1, 3); r(s, 5, -36, 1, 3);
       r(h, -12, -55, 22, 8); r(h, -10, -57, 18, 2); r(h, -14, -53, 7, 8); r(h, 7, -52, 5, 10); r(h, -9, -47, 15, 1); r(hl, -8, -57, 13, 1); r(hl, -12, -54, 7, 1); r(hl, -4, -54, 9, 1);
       r(hs, -12, -47, 11, 1); r(hs, -13, -46, 5, 1); r(hs, -6, -51, 12, 1); r(hs, 8, -44, 4, 1); r(hs, 9, -50, 1, 6);
     }
@@ -370,7 +421,7 @@ const VoidSprites = (() => {
     r('#f4f1e6', -10, -14, 20, 13); r('#fff', -10, -14, 20, 1); r('#c9c2b0', -10, -3, 20, 2); r('#c9c2b0', 8, -13, 2, 11); r('#d93a3f', -2, -12, 4, 9); r('#d93a3f', -4, -10, 8, 4);
   };
   return Object.freeze({
-    INK, CREAM, IMP, heroArt, bossArts: [bidenArt, bearArt, khameneiArt, bigPutin, bigKim], figures, impArt,
+    INK, CREAM, IMP, heroArt, earArt, capArt, bossArts: [bidenArt, bearArt, khameneiArt, bigPutin, bigKim], figures, impArt,
     fallenArt, plateSide, plateFront, poopArt, orbArt, coinArt, kitArt, missileArt
   });
 })();

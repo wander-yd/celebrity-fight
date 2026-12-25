@@ -4,7 +4,7 @@
 // and the computer plays any seat nobody took.
 // Hunters send commands and receive authoritative snapshots over VoidTransport.
 const VoidNetwork = (() => {
-  const VERSION = 6;
+  const VERSION = 7;
   function copy(value) { return JSON.parse(JSON.stringify(value)); }
   function snapshot(game) {
     const room = copy({ ...game.room, melee: [], swings: [] });
