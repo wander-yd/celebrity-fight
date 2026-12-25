@@ -3,10 +3,24 @@
 // Human-maintained release history. Dates use Asia/Kuala_Lumpur.
 // Current publication resolves by projectId + version; exact historical IDs are filled next release.
 const VoidReleases = Object.freeze({
-  "currentVersion": 51,
-  "displayVersion": "0.6.0",
+  "currentVersion": 52,
+  "displayVersion": "0.7.0",
   "projectId": "appgprj_6ad740f9f07081918e87fce2aa1f3a9f",
   "entries": [
+    {
+      "version": 52,
+      "displayVersion": "0.7.0",
+      "date": "2026-12-25",
+      "type": "Feel",
+      "title": "Stronger hits, new sound, and movable buttons",
+      "changes": [
+        "Hits hold the picture for a moment, push the target back on screen and sound different for minions, Bosses, shields and knockouts. Taking damage flashes the screen edges red.",
+        "New sound effects for swings, hits, blocks, landings, explosions and Boss defeats. The sound switch is also on the main menu and is remembered.",
+        "On a touch screen, Pause has MOVE TOUCH BUTTONS: drag ATTACK and JUMP on the real game screen and change their size.",
+        "Combat rules are unchanged. Online matches never hold the picture."
+      ],
+      "verification": "Automated regressions and an emulated browser passed. Feel and loudness still need a real phone."
+    },
     {
       "version": 51,
       "displayVersion": "0.6.0",
@@ -19,7 +33,8 @@ const VoidReleases = Object.freeze({
         "BOSS VS HUNTERS · AI in the main menu: play the Boss against 2 computer Hunters, or a Hunter with a computer teammate.",
         "Boss health depends on the number of Hunters and grows each round. Online, everyone needs this build."
       ],
-      "verification": "Automated regressions passed. Numbers were tuned with computer players on both sides, not yet with people."
+      "verification": "Automated regressions passed. Numbers were tuned with computer players on both sides, not yet with people.",
+      "commitSha": "b361eafaac675fd587860e354c93ac525268b77b"
     },
     {
       "version": 50,

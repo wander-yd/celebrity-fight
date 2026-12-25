@@ -6,7 +6,6 @@ const VoidArt = (() => {
   const TAU = Math.PI * 2, {
     INK, CREAM, IMP, heroArt, bossArts, impArt, fallenArt, plateSide, plateFront, poopArt, orbArt, coinArt, kitArt, missileArt
   } = VoidSprites;
-  const calm = !!window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
   const supported = typeof document.createElement === 'function';
 
   // --- Pixel grid -----------------------------------------------------------
@@ -105,13 +104,14 @@ const VoidArt = (() => {
   }
 
   // --- Presentation motion --------------------------------------------------
-  let room = null, clock = 0, actors = new Map(), bits = [], trauma = 0, blasts = new Set(), casts = [0, 0], slammed = false;
+  let room = null, clock = 0, actors = new Map(), bits = [], trauma = 0, blasts = new Set(), casts = [0, 0], slammed = false, cues = [], pain = 0, shields = new WeakSet();
   function reset(game) {
     room = game.room;
     clock = game.time;
     actors = new Map();
     bits = [];
     trauma = 0;
+    pain = 0;
     blasts = new Set();
     casts = [0, 0];
   }
@@ -142,13 +142,14 @@ const VoidArt = (() => {
   }
   function track(key, actor, dt) {
     let m = actors.get(key);
-    if (!m) actors.set(key, m = { x: actor.x, y: actor.y, stride: 0, go: 0, flash: 0, hp: actor.hp, side: 1, squash: 0, cd: actor.cd, thrown: 0, raised: 0 });
+    if (!m) actors.set(key, m = { x: actor.x, y: actor.y, stride: 0, go: 0, flash: 0, hp: actor.hp, side: 1, squash: 0, shove: 0, sx: 0, sy: 0, cd: actor.cd, thrown: 0, raised: 0 });
     const moved = Math.hypot(actor.x - m.x, actor.y - m.y), jumped = moved > 60;
     if (dt > 0) {
       const moving = !jumped && moved / dt > 14 ? 1 : 0;
       m.go += (moving - m.go) * Math.min(1, dt * 14);
       if (!jumped) m.stride += moved;
       m.squash = Math.max(0, m.squash - dt / .16);
+      m.shove = Math.max(0, m.shove - dt / .14);
       m.thrown = Math.max(0, m.thrown - dt);
       m.raised = Math.max(0, m.raised - dt);
     }
@@ -160,16 +161,27 @@ const VoidArt = (() => {
     m.seen = true;
     return m;
   }
+  // A struck figure recoils on screen, away from the player. Its real position is unchanged.
+  function shove(m, actor, from) {
+    const d = Math.hypot(actor.x - from.x, actor.y - from.y) || 1;
+    m.shove = 1;
+    m.sx = (actor.x - from.x) / d;
+    m.sy = (actor.y - from.y) / d;
+  }
+  const recoil = (m, axis, far) => Math.round((m.shove || 0) ** 2 * (m[axis] || 0) * far);
   function trackHero(key, p, dt) {
     const hero = track(key, p, dt), step = Math.floor(hero.stride / 26);
     if (hero.air && p.jump <= 0) {
       hero.squash = 1;
       dust(p.x, p.y + 10, 9, 75);
+      cues.push('land');
       trauma = Math.max(trauma, .45);
     }
     if (hero.step !== undefined && step !== hero.step && p.jump <= 0 && hero.go > .5) dust(p.x, p.y + 12, 2, 18);
     if (p.hp < hero.hp) {
       trauma = Math.max(trauma, .7);
+      cues.push('hurt');
+      if (key === 'hero' && (game.mode !== 'bossPractice' || playsHunter())) pain = 1;
       if (p.hp <= 0) dust(p.x, p.y + 10, 14, 90);
     }
     hero.step = step;
@@ -181,6 +193,7 @@ const VoidArt = (() => {
     const dt = clamp(game.time - clock, 0, .1), p = game.player, b = game.boss;
     clock = game.time;
     trauma = Math.max(0, trauma - dt * 2.6);
+    pain = Math.max(0, pain - dt / .45);
     for (const m of actors.values()) m.seen = false;
     trackHero('hero', p, dt);
     if (game.partner) trackHero('partner', game.partner, dt);
@@ -191,6 +204,8 @@ const VoidArt = (() => {
       if (e.flash > m.flash) {
         impact(e.x, e.y, 18, false);
         m.squash = 1;
+        shove(m, e, p);
+        cues.push('hit');
       }
       m.flash = e.flash;
     }
@@ -199,6 +214,8 @@ const VoidArt = (() => {
       if (b.flash > m.flash) {
         impact(b.x + (p.x - b.x) * .25, b.y + 6, 40, true);
         m.squash = 1;
+        shove(m, b, p);
+        cues.push('bossHit');
       }
       // Boss Practice and online matches fire from their own cooldowns.
       const { volley = 0, strike = 0 } = game.mode === 'bossPractice' && game.practiceCooldowns || {};
@@ -221,6 +238,7 @@ const VoidArt = (() => {
       const a = Math.atan2(m.y - p.y, m.x - p.x), big = key === 'boss';
       if (!big && !IMP[m.type]) continue;
       impact(m.x, m.y, big ? 40 : 18, big);
+      cues.push(big ? 'bossdead' : 'kill');
       if (big) for (let i = 0; i < 16; i++) addBit('bill', m.x, m.y, 30, Math.cos(i) * 150, Math.sin(i) * 110, 150 + i % 4 * 30, 1.2, 1.3, i);
       else addBit('fallen', m.x, m.y + 12, 2, Math.cos(a) * 150, Math.sin(a) * 150, 90, .5, 1, m.side);
     }
@@ -228,9 +246,17 @@ const VoidArt = (() => {
     for (const h of game.room.hazards) if (h.done) {
       const key = h.x + '|' + h.y;
       struck.add(key);
-      if (!blasts.has(key)) blast(h.x, h.y, h.r);
+      if (!blasts.has(key)) {
+        blast(h.x, h.y, h.r);
+        cues.push('blast');
+      }
     }
     blasts = struck;
+    for (const l of game.room.labels) if (l.text === 'BLOCK' && !shields.has(l)) {
+      shields.add(l);
+      addBit('star', l.x + (p.x - l.x) * .3, l.y + 28 + (p.y - l.y - 32) * .3, 14, 0, 0, 0, .13, 14);
+      cues.push('block');
+    }
     for (const q of bits) {
       q.age += dt;
       q.x += q.vx * dt;
@@ -240,8 +266,14 @@ const VoidArt = (() => {
     }
     bits = bits.filter(q => q.age < q.life);
   }
+  // What was struck since the last call, for sound and hit-stop.
+  function takeCues() {
+    const taken = cues;
+    cues = [];
+    return taken;
+  }
   function shake() {
-    if (calm || trauma <= 0) return { x: 0, y: 0 };
+    if (calmMotion || trauma <= 0) return { x: 0, y: 0 };
     const force = trauma * trauma * 7;
     return { x: Math.sin(clock * 91) * force, y: Math.cos(clock * 77) * force };
   }
@@ -279,7 +311,7 @@ const VoidArt = (() => {
   function boss(b, chapter, practising) {
     const m = actors.get('boss') || { stride: 0, go: 0, side: 1, squash: 0, thrown: 0, raised: 0 },
       step = m.go > .4 ? 1 + Math.floor(m.stride / 9) % 2 : 0, pose = m.raised > 0 ? 'up' : m.thrown > 0 ? 'out' : practising ? 'rest' : b.grace <= 0 && b.stun <= 0 && b.cd < .3 ? 'up' : 'rest',
-      x = X(b.x), foot = Y(b.y + 20);
+      x = X(b.x) + recoil(m, 'sx', 3), foot = Y(b.y + 20) + recoil(m, 'sy', 2);
     shadow(x, foot, 15);
     // The sprite faces left, toward its throwing arm.
     stamp('boss' + chapter + step + pose, bossArts[chapter - 1](step, pose), x - m.side * Math.round(Math.sin(m.squash * Math.PI) * 3), foot - (step ? 1 : Math.sin(clock * 5) > .3 ? 1 : 0), m.side > 0, b.flash > .04);
@@ -294,7 +326,7 @@ const VoidArt = (() => {
   }
   function mob(e, chapter) {
     const m = actors.get(e.id) || { stride: 0, go: 0, side: 1, squash: 0 }, step = m.go > .4 ? 1 + Math.floor(m.stride / 10) % 2 : 0,
-      wind = e.type === 'charger' && e.charge <= 0 && e.t < .5 && e.stun <= 0, x = X(e.x) + (wind ? Math.floor(clock * 30) % 2 : 0), foot = Y(e.y + e.r * .7),
+      wind = e.type === 'charger' && e.charge <= 0 && e.t < .5 && e.stun <= 0, x = X(e.x) + (wind ? Math.floor(clock * 30) % 2 : 0) + recoil(m, 'sx', 6), foot = Y(e.y + e.r * .7) + recoil(m, 'sy', 5),
       guard = e.type === 'shield' && e.broken <= 0, c = Math.cos(e.face), s = Math.sin(e.face), front = Math.abs(s) > .8;
     const plate = () => stamp(front ? 'plateFront' : 'plateSide', front ? plateFront : plateSide, x + Math.round(c * 12), foot + Math.round(s * 6), c < 0);
     if (e.type === 'turret') {
@@ -491,6 +523,17 @@ const VoidArt = (() => {
     fade.addColorStop(1, '#0a0e2400');
     ctx.fillStyle = fade;
     ctx.fillRect(0, 0, camera.width, height);
+    if (pain <= 0) return;
+    // Taking damage: stepped red edges, on the same pixel grid.
+    const step = cell * camera.scale * 3, bands = 4;
+    for (let i = 0; i < bands; i++) {
+      ctx.fillStyle = 'rgba(232,67,63,' + (pain * .5 * (1 - i / bands)).toFixed(3) + ')';
+      const at = i * step, w = camera.width - at * 2, h = camera.height - at * 2;
+      ctx.fillRect(at, at, w, step);
+      ctx.fillRect(at, camera.height - at - step, w, step);
+      ctx.fillRect(at, at + step, step, h - step * 2);
+      ctx.fillRect(camera.width - at - step, at + step, step, h - step * 2);
+    }
   }
   // The same sprites on another canvas, in whole pixels: Boss strip and Guide cards.
   function figure(paint, width, height, art, tall) {
@@ -543,9 +586,9 @@ const VoidArt = (() => {
     left = -x;
     top = -floorY - 9;
     actors.clear();
-    const beat = calm ? 0 : time / 1000;
+    const beat = calmMotion ? 0 : time / 1000;
     [[-32, 0], [31, 2], [0, 1]].forEach(([dx, i]) => {
-      const lift = !calm && Math.sin(beat * 1.9 + i * 1.7) > .55 ? 1 : 0, high = i === 1 ? 7 : 0;
+      const lift = !calmMotion && Math.sin(beat * 1.9 + i * 1.7) > .55 ? 1 : 0, high = i === 1 ? 7 : 0;
       shadow(x + dx, floorY + 2 - high, 15);
       stamp('boss' + (i + 1) + '0rest', bossArts[i](0, 'rest'), x + dx, floorY + 2 - high - lift, i === 0);
     });
@@ -559,6 +602,6 @@ const VoidArt = (() => {
   }
   return Object.freeze({
     // Browsers that cannot create canvases keep the plain drawing in render.js.
-    supported, update, shake, veil, floor, figures, portrait, card, menu
+    supported, update, takeCues, shake, veil, floor, figures, portrait, card, menu
   });
 })();

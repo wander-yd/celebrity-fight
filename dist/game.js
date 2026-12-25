@@ -30,9 +30,8 @@ const networkTest = VoidNetwork.create({
 const aiMatch = VoidAI.createMatch(game);
 document.getElementById('network-leave').onclick = () => networkTest.leave();
 document.getElementById('network-sound').onclick = () => {
-  sound = !sound;
+  VoidSound.toggle();
   updateSoundButton('network-sound');
-  tone(500);
   canvas.focus();
 };
 document.getElementById('slam').onpointerdown = e => {
@@ -43,12 +42,29 @@ document.getElementById('slam').onpointerdown = e => {
 function watchedHunter() {
   return game.player.hp <= 0 && game.partner?.hp > 0 ? game.partner : game.player;
 }
+// Seconds each kind of hit holds the picture. Presentation timing only: no combat step changes.
+const HIT_STOPS = Object.freeze({ hit: .035, bossHit: .05, kill: .055, bossdead: .15, hurt: .07 });
+let hitStop = 0,
+  lastStop = -1;
+function feelHits() {
+  for (const cue of VoidArt.takeCues()) {
+    // These two also arrive as combat events, which make the sound.
+    if (cue !== 'hurt' && cue !== 'bossdead') VoidSound.play(cue);
+    // Several hits in a row must not turn into slow motion.
+    if (HIT_STOPS[cue] && !calmMotion && (game.time - lastStop > .15 || game.time < lastStop || cue === 'bossdead')) {
+      hitStop = Math.max(hitStop, HIT_STOPS[cue]);
+      lastStop = game.time;
+    }
+  }
+}
 function loop(t) {
   syncCameraRoom();
   keyboardController.refreshAim();
   const cameraDt = cameraStamp === null ? 0 : Math.max(0, Math.min(.25, (t - cameraStamp) / 1000));
   cameraStamp = t;
-  frameClock.advance(t, game.room, !document.hidden && ['play', 'bossPractice', 'tutorial', 'tutorialSuccess', 'reward'].includes(game.mode), dt => {
+  hitStop = Math.max(0, hitStop - cameraDt);
+  // A hit holds the picture for a few frames. Online matches never wait.
+  frameClock.advance(t, game.room, (hitStop <= 0 || networkTest.isActive) && !document.hidden && ['play', 'bossPractice', 'tutorial', 'tutorialSuccess', 'reward'].includes(game.mode), dt => {
     const mode = game.mode,
       room = game.room;
     const command = playerController.read(), previousSwing = game.room.melee.find(swing => swing.origin === game.player);
@@ -81,14 +97,8 @@ function loop(t) {
   draw();
   const events = game.events.splice(0);
   networkTest.relay(events);
-  for (const e of events) {
-    if (e === 'swing') tone(160, .065, 'triangle', .018);
-    if (e === 'hurt') tone(90, .2, 'sawtooth');
-    if (e === 'jump') tone(400, .12, 'sine');
-    if (e === 'bossdead') tone(600, .45);
-    if (e === 'phase') tone(310, .2);
-    if (e === 'slam') tone(70, .3, 'square');
-  }
+  for (const e of events) VoidSound.play(e);
+  feelHits();
   requestAnimationFrame(loop);
 }
 const debugPanel = createDebugCodex({
@@ -102,6 +112,8 @@ const debugPanel = createDebugCodex({
   drawPerson: (kind, c) => VoidArt.supported ? VoidArt.card(c, 140, 120, kind) : person(70, 86, kind, 1.25, c)
 });
 bindInput();
+buttonEditor.bind();
+VoidSound.bind();
 syncOverlay();
 hud();
 fitArena();

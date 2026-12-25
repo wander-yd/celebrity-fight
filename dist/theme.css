@@ -73,6 +73,7 @@ body .overlay {
   font-size:15px;
   font-weight:600;
 }
+#menu-sound .ui-icon { width:20px; height:20px; margin-right:7px; }
 .overlay .overlay-tools .small:hover { color:var(--gold); }
 
 /* Main menu and its online pages sit on the drawn debate stage. */
@@ -224,6 +225,7 @@ body .overlay {
 .buildsynergy { color:var(--gold); }
 .pause-settings { display:grid; grid-template-columns:repeat(3,1fr); gap:12px; width:min(420px,100%); margin:6px 0 0; }
 .overlay .pause-settings .small { display:flex; align-items:center; justify-content:center; gap:6px; min-width:0; padding:10px 4px; font-size:15px; white-space:nowrap; }
+.overlay .pause-settings .pause-wide { grid-column:1 / -1; }
 .pause-settings .ui-icon { width:20px; height:20px; }
 .overlay[data-mode="paused"] > :first-child,
 .overlay[data-mode="upgrade"] > :first-child { margin-top:auto; }
@@ -288,6 +290,14 @@ body .overlay {
 }
 
 /* Phones held sideways with browser bars showing: the buttons matter more than the hints. */
+@media (max-height:500px) and (orientation:landscape) {
+  /* Four main-menu actions in two columns keep sound and the guide on screen. */
+  #game-stage[data-screen="menu"] .menu-list:has(#start) { display:grid; grid-template-columns:1fr 1fr; width:100%; max-width:400px; }
+  #game-stage[data-screen="menu"] .menu-list:has(#start) button { width:100%; padding:8px 6px; font-size:15px; }
+  /* The hints stay in Pause; here they would push the links onto the stage trim. */
+  #game-stage[data-screen="menu"] .key-hints { display:none; }
+  .pause-summary { display:none; }
+}
 @media (max-height:380px) { #game-stage[data-screen="menu"] .key-hints { display:none; } }
 @media (max-width:350px) { .overlay .pause-settings .small { gap:3px; font-size:13px; } }
 
@@ -296,3 +306,20 @@ body .overlay {
 .result-stats dt { color:var(--paper-dim); font-size:16px; }
 .result-stats dd { margin:2px 0 0; font:400 30px/1.1 var(--slab); font-variant-numeric:tabular-nums; }
 .result-best { color:var(--gold); }
+
+/* Touch buttons are moved on the real screen: the fight stays visible, only its HUD steps aside. */
+.button-editor { position:absolute; inset:0; z-index:6; touch-action:none; user-select:none; -webkit-user-select:none; }
+.button-editor[hidden] { display:none; }
+.button-editor-panel {
+  position:absolute; top:max(12px,env(safe-area-inset-top)); left:50%; transform:translateX(-50%);
+  box-sizing:border-box; width:min(360px,calc(100% - 24px)); padding:14px 16px; border:2px solid var(--line); border-radius:8px; background:var(--ink); color:var(--paper);
+}
+.button-editor-panel p { margin:0 0 10px; font-size:16px; line-height:1.35; }
+.button-editor-panel label { display:flex; align-items:center; gap:12px; font-size:15px; font-weight:700; white-space:nowrap; }
+.button-editor-panel input { flex:1; min-width:0; min-height:44px; accent-color:var(--gold); }
+.button-editor-panel div { display:flex; gap:12px; margin-top:8px; }
+.button-editor-panel button { flex:1; min-height:44px; margin:0; padding:6px 12px; font-size:16px; }
+#game-stage:has(#button-editor:not([hidden])) :is(#jump,#attack) { display:block; }
+#game-stage:has(#button-editor:not([hidden])) :is(.arena-toolbar,.boss-panel,.arena-message,.boss-intro) { visibility:hidden; }
+.touch.picked { outline:4px solid var(--gold); outline-offset:4px; }
+@media (max-height:500px) and (orientation:landscape) { .button-editor-panel { left:max(12px,env(safe-area-inset-left)); transform:none; width:44%; } }

@@ -1,24 +1,6 @@
 'use strict';
 
-// Menus, HUD text and audio; no simulation rules live here.
-function tone(f = 250, d = .07, type = 'triangle', v = .025) {
-  if (!sound) return;
-  try {
-    audio ??= new (window.AudioContext || window.webkitAudioContext)();
-    audio.resume();
-    const o = audio.createOscillator(),
-      gain = audio.createGain();
-    o.type = type;
-    o.frequency.setValueAtTime(f, audio.currentTime);
-    o.frequency.exponentialRampToValueAtTime(Math.max(30, f / 2), audio.currentTime + d);
-    gain.gain.setValueAtTime(v, audio.currentTime);
-    gain.gain.exponentialRampToValueAtTime(.001, audio.currentTime + d);
-    o.connect(gain);
-    gain.connect(audio.destination);
-    o.start();
-    o.stop(audio.currentTime + d);
-  } catch (e) {}
-}
+// Menus and HUD text; no simulation rules live here.
 // Display spelling only; the simulation keeps its original identifiers.
 const bossName = theme => theme.name === 'xijinping' ? 'XI JINPING' : theme.name;
 function uiIcon(name) {
@@ -34,7 +16,7 @@ function uiIcon(name) {
 }
 function updateSoundButton(id = 'sound') {
   const control = document.getElementById(id);
-  control.innerHTML = uiIcon(sound ? 'volume' : 'mute') + (id !== 'sound' ? '' : sound ? ' SOUND ON' : ' SOUND OFF');
+  control.innerHTML = uiIcon(sound ? 'volume' : 'mute') + (id === 'network-sound' ? '' : sound ? ' SOUND ON' : ' SOUND OFF');
   control.setAttribute('aria-label', sound ? 'Mute sound' : 'Unmute sound');
   control.setAttribute('title', sound ? 'Mute sound' : 'Unmute sound');
   control.setAttribute('aria-pressed', String(sound));
@@ -43,8 +25,16 @@ function show(html) {
   overlay.dataset.mode = game.mode;
   // Codex pauses the game, which an online room cannot do.
   const codex = !networkTest.isActive && !game.duel && !(game.mode === 'menu' && menuPage === 'lobby');
-  overlay.innerHTML = html + (codex ? '<div class="overlay-tools"><button type="button" class="small" id="menu-codex">Debug and guide</button></div>' : '');
+  const menu = game.mode === 'menu' && menuPage === 'main';
+  overlay.innerHTML = html + (codex ? '<div class="overlay-tools">' + (menu ? '<button type="button" class="small icon-button" id="menu-sound"></button>' : '') + '<button type="button" class="small" id="menu-codex">Debug and guide</button></div>' : '');
   if (codex) document.getElementById('menu-codex').onclick = () => debugPanel.open();
+  if (menu) {
+    updateSoundButton('menu-sound');
+    document.getElementById('menu-sound').onclick = () => {
+      VoidSound.toggle();
+      updateSoundButton('menu-sound');
+    };
+  }
   overlay.classList.remove('hidden');
   updateControlHints();
 }
@@ -176,7 +166,8 @@ function matchView() {
   return draft ? 'draft:' + duel.round + ':' + (draft.mine || '') : null;
 }
 function syncOverlay() {
-  const view = game.mode === 'menu' ? 'menu:' + menuPage : matchView() || game.mode;
+  buttonEditor.sync();
+  const view = buttonEditor.active ? 'buttons' : game.mode === 'menu' ? 'menu:' + menuPage : matchView() || game.mode;
   if (lastView === view) return;
   lastView = view;
   document.getElementById('game-stage').dataset.screen = game.mode === 'menu' ? 'menu' : 'arena';
@@ -185,6 +176,11 @@ function syncOverlay() {
   fitArena();
   release();
   syncTouchControls();
+  if (buttonEditor.active) {
+    overlay.classList.add('hidden');
+    overlay.innerHTML = '';
+    return;
+  }
   if (matchView()) {
     if (view.startsWith('duel:')) showDuelResult();
     else if (view.startsWith('reveal:')) showReveal();
@@ -206,17 +202,18 @@ function syncOverlay() {
     show('<h2>Practice complete</h2><button class="primary icon-button" id="lessonDone" aria-label="Play" title="Play">' + uiIcon('play') + ' PLAY</button>');
     button('lessonDone', () => game.newRun());
   } else if (game.mode === 'paused') {
+    const canTouch = inputMode === 'touch' || window.navigator.maxTouchPoints > 0;
     const mine = game.duel && (playsHunter() ? game.player.items : game.duel.bossItems);
-    show('<div class="pause-primary"><h2>Paused</h2><button class="primary" id="resume" aria-label="Resume" title="Resume">RESUME</button></div><p class="pause-summary">' + (game.duel ? 'Round ' + game.duel.round + ' · ' + scoreLine() : 'Level ' + game.chapter + ' / 3 · Score ' + game.score + ' · ' + Math.floor(game.time) + ' seconds') + '</p><details class="pause-section" id="pause-controls"><summary>Controls &amp; help</summary><p id="controls-help-text"></p></details><details class="pause-section" id="pause-build"><summary>Your build · ' + (mine || game.items).length + ' upgrades</summary><div class="pause-build">' + (mine ? mine.map(id => VoidMatch.find(id)).map(u => '<div class="pause-item"><b>' + u.icon + ' ' + u.name + '</b><p>' + u.action + '. ' + u.desc + '</p></div>').join('') || '<p>No upgrades selected yet.</p>' : buildDetails()) + '</div></details><div class="pause-settings"><button class="small icon-button" id="sound" aria-label="Mute sound" title="Mute sound"></button><button class="small restart-button" id="restart" aria-label="Restart run" title="Restart run">' + uiIcon('restart') + ' RESTART</button><button class="small" id="to-menu">MENU</button></div>');
+    show('<div class="pause-primary"><h2>Paused</h2><button class="primary" id="resume" aria-label="Resume" title="Resume">RESUME</button></div><p class="pause-summary">' + (game.duel ? 'Round ' + game.duel.round + ' · ' + scoreLine() : 'Level ' + game.chapter + ' / 3 · Score ' + game.score + ' · ' + Math.floor(game.time) + ' seconds') + '</p><details class="pause-section" id="pause-controls"><summary>Controls &amp; help</summary><p id="controls-help-text"></p></details><details class="pause-section" id="pause-build"><summary>Your build · ' + (mine || game.items).length + ' upgrades</summary><div class="pause-build">' + (mine ? mine.map(id => VoidMatch.find(id)).map(u => '<div class="pause-item"><b>' + u.icon + ' ' + u.name + '</b><p>' + u.action + '. ' + u.desc + '</p></div>').join('') || '<p>No upgrades selected yet.</p>' : buildDetails()) + '</div></details><div class="pause-settings"><button class="small icon-button" id="sound" aria-label="Mute sound" title="Mute sound"></button><button class="small restart-button" id="restart" aria-label="Restart run" title="Restart run">' + uiIcon('restart') + ' RESTART</button><button class="small" id="to-menu">MENU</button>' + (canTouch ? '<button class="small pause-wide" id="edit-buttons">MOVE TOUCH BUTTONS</button>' : '') + '</div>');
+    if (canTouch) button('edit-buttons', () => buttonEditor.open());
     menuButton('to-menu', returnToMenu);
     button('resume', () => game.pause());
     button('restart', () => game.duel?.side ? aiMatch.start(game.duel.side) : game.newRun());
     document.getElementById('resume').focus();
     updateSoundButton();
     document.getElementById('sound').onclick = () => {
-      sound = !sound;
+      VoidSound.toggle();
       updateSoundButton();
-      tone(500);
     };
   } else if (game.mode === 'upgrade') {
     show('<h2>Build a <em>better bad idea.</em></h2><p>Level ' + game.chapter + ' cleared. Pick one upgrade. Next Boss: ' + bossName(THEMES[game.chapter]) + '</p><div class="choices">' + game.offer.map((u, i) => {

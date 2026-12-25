@@ -14,6 +14,7 @@ const {
   dist,
   clamp
 } = VoidArena;
+const calmMotion = !!window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
 const canvas = document.getElementById('game'),
   ctx = canvas.getContext('2d'),
   overlay = document.getElementById('overlay');
