@@ -10,7 +10,8 @@ A buildless browser game. The intended rules and change boundaries live in `SPEC
 | `dist/timing.js` | Fixed 60 Hz simulation clock, bounded stall recovery |
 | `dist/camera.js` | Pure fixed-area camera, soft edge target and world/screen projection |
 | `dist/state.js` | Shared browser state and canvas/overlay references |
-| `dist/render.js` | Character art and ordered canvas drawing passes |
+| `dist/render.js` | Ordered canvas drawing passes and plain fallback figures |
+| `dist/art.js`, `dist/sprites.js`, `dist/stages.js` | Pixel artwork: motion and effects, characters, backdrops |
 | `dist/ui.js` | Menus, HUD text and sound |
 | `dist/debug.js` | Pausing Debug & Codex dialog |
 | `dist/controller.js` | Pure device-independent command format and simulation mapping |
@@ -148,6 +149,10 @@ The Boss host is the only device that advances combat, resolves hits and changes
 
 No combat rules or tuning changed.
 
-### Pixel artwork, stage one
+### Pixel artwork
 
-`art.js` draws the Biden arena, Donald, Biden and the stage-one minions. Sprites are hand-placed pixels with an automatic one-pixel outline, cached after first use. Figures and effects are drawn on a small canvas and enlarged, with each art pixel covering a whole number of screen pixels so all pixels stay square and equal. Walk, swing, throw, landing and hit motion is derived from combat state while drawing and never writes back to it; reduced-motion settings turn off screen shake. Chapters two and three, Boss Practice, online matches and the main menu still use the older figures in `render.js`.
+- `sprites.js`: hand-placed pixels for Donald, the three Bosses, every minion, projectiles and the health kit. The one-pixel outline is added automatically.
+- `stages.js`: one painted backdrop per chapter (debate stage, container port, desert launch site), painted once and kept.
+- `art.js`: the shared pixel grid, motion, effects, main menu, Boss strip portraits and Guide pictures.
+
+Figures and effects are drawn on a small canvas and enlarged, with each art pixel covering a whole number of screen pixels so all pixels stay square and equal. Motion is derived from combat state while drawing and never writes back to it; reduced-motion settings turn off screen shake. Warned missile strikes show their exact blast radius, and belt arrows move at the speed the belt carries fighters. Browsers that cannot create canvases fall back to the plain figures in `render.js`.

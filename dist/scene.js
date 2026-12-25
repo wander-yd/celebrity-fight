@@ -27,6 +27,7 @@ const VoidScene = (() => {
   }
   function drawMenu(time) {
     const { width, height } = camera, at = frame(width, height), u = at.unit;
+    if (VoidArt.supported) return VoidArt.menu(at, time);
     const bob = still ? 0 : Math.sin(time / 420);
     rays(width, height, at.x, at.y - 40 * u);
     // Debate stage.
@@ -48,7 +49,7 @@ const VoidScene = (() => {
   function drawPortrait(canvas, chapter) {
     const paint = canvas.getContext('2d');
     paint.clearRect(0, 0, canvas.width, canvas.height);
-    if (chapter === 1 && VoidArt.supported) VoidArt.portrait(paint, canvas.width, canvas.height);
+    if (VoidArt.supported) VoidArt.portrait(paint, canvas.width, canvas.height, chapter);
     else person(canvas.width / 2, canvas.height * .82, RIVALS[chapter - 1], canvas.height / (chapter === 2 ? 98 : 78), paint);
   }
   return { drawMenu, drawPortrait };

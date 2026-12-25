@@ -1,9 +1,11 @@
 'use strict';
 
-// Stage-one pixel artwork: hand-placed sprites, scenery and presentation-only motion.
-// Everything moves on one shared pixel grid. Reads combat state, never changes it.
+// Pixel artwork: places VoidSprites and VoidStages on one shared pixel grid and adds
+// presentation-only motion. Reads combat state, never changes it.
 const VoidArt = (() => {
-  const INK = '#141226', CREAM = '#fff6d8', TAU = Math.PI * 2;
+  const TAU = Math.PI * 2, {
+    INK, CREAM, IMP, heroArt, bossArts, impArt, fallenArt, plateSide, plateFront, poopArt, orbArt, coinArt, kitArt, missileArt
+  } = VoidSprites;
   const calm = !!window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
   const supported = typeof document.createElement === 'function';
 
@@ -11,7 +13,7 @@ const VoidArt = (() => {
   // One art pixel covers a whole number of screen pixels, so every pixel is the
   // same size on any screen. `cell` is that size in world units (about 1.8).
   let cell = 1.8, layer = null, g = null, left = 0, top = 0;
-  const cache = new Map();
+  const cache = new Map(), scenery = new Map();
   function surface(width, height) {
     const c = document.createElement('canvas');
     c.width = Math.max(1, Math.ceil(width));
@@ -22,7 +24,7 @@ const VoidArt = (() => {
     const density = camera.scale * viewDpr, next = Math.max(1, Math.round(density * 1.8)) / density;
     if (next === cell) return;
     cell = next;
-    scenery = null;
+    scenery.clear();
   }
   const X = x => Math.round(x / cell) - left, Y = y => Math.round(y / cell) - top;
   const box = (c, x, y, w = 1, h = 1) => {
@@ -78,110 +80,6 @@ const VoidArt = (() => {
   }
   const shadow = (x, y, w) => oval('#0b0d2290', x, y, w, 3);
 
-  function heroArt(frame, away) {
-    return (r0, e0) => {
-      const lift = frame === 1 || frame === 3 ? -1 : 0, r = (c, x, y, w, h) => r0(c, x, y + lift, w, h);
-      if (frame === 'air') {
-        r0('#1a2440', -7, -7, 5, 4); r0('#0f1426', -9, -4, 6, 1); r0('#1a2440', 3, -7, 5, 4); r0('#0f1426', 3, -4, 7, 1);
-      } else {
-        const a = frame === 1 ? -3 : frame === 3 ? 3 : 0, l = frame === 2 ? 1 : 0, m = frame === 4 ? 1 : 0;
-        r0('#1a2440', -6 + a, -6, 5, 5 - l); r0('#1a2440', 2 - a, -6, 5, 5 - m);
-        r0('#0f1426', -7 + a, -1 - l, 6, 1); r0('#0f1426', 2 - a, -1 - m, 7, 1);
-      }
-      r('#2f4a80', -8, -16, 16, 11); r('#4365a8', -8, -16, 2, 10); r('#20345e', 5, -16, 3, 11);
-      r('#2f4a80', -11, -15, 3, 7); r('#ffa45f', -11, -8, 3, 2);
-      if (away) {
-        r('#20345e', 0, -14, 1, 9);
-        r('#ffa45f', -8, -24, 16, 8); r('#e0793f', -6, -17, 13, 1); r('#ffa45f', -10, -24, 2, 4); r('#ffa45f', 8, -24, 2, 4);
-        r('#ffd15c', -10, -34, 18, 14); r('#ffd15c', -11, -32, 21, 9); r('#ffd15c', -7, -20, 13, 1);
-        r('#fff0ac', -7, -34, 11, 1); r('#fff0ac', -10, -32, 4, 2);
-        r('#d79a2b', -8, -28, 1, 7); r('#d79a2b', -3, -30, 1, 9); r('#d79a2b', 2, -29, 1, 9); r('#d79a2b', 7, -30, 1, 8); r('#d79a2b', -10, -21, 5, 1);
-        return;
-      }
-      r('#f4f1e6', -2, -16, 6, 7); r('#d93a3f', 0, -16, 3, 11); r('#9e2430', 2, -14, 1, 9);
-      r('#ffa45f', -8, -29, 16, 13); r('#ffbf82', -8, -26, 3, 6); r('#e0793f', 6, -28, 2, 11); r('#e0793f', -6, -17, 13, 1);
-      r('#ffa45f', -10, -24, 2, 4); r('#e0793f', -10, -22, 1, 1);
-      r('#ffe0bd', -4, -24, 4, 2); r('#ffe0bd', 3, -24, 4, 2); r('#273b6b', -2, -24, 2, 2); r('#273b6b', 5, -24, 2, 2);
-      r('#d79a2b', -5, -26, 5, 1); r('#d79a2b', 3, -26, 4, 1); r('#e0793f', 1, -22, 2, 2); r('#7c2f2b', 0, -19, 6, 2); r('#fff', 1, -19, 4, 1);
-      r('#ffd15c', -10, -34, 17, 5); r('#ffd15c', -11, -32, 6, 6); r('#ffd15c', 5, -33, 5, 6);
-      r('#fff0ac', -7, -34, 11, 1); r('#fff0ac', -9, -33, 5, 1); r('#d79a2b', -10, -29, 9, 1); r('#d79a2b', -10, -27, 4, 1);
-      r('#ffd15c', -3, -29, 11, 1); r('#d79a2b', 7, -28, 3, 1); r('#d79a2b', 0, -32, 7, 1);
-    };
-  }
-  function bossArt(step, arm) {
-    return (r, e) => {
-      const a = step === 1 ? 1 : 0, b = step === 2 ? 1 : 0;
-      r('#ecc7aa', -8, -10, 6, 9 - a); r('#d19d80', -4, -10, 2, 9 - a); r('#ecc7aa', 3, -10, 6, 9 - b); r('#d19d80', 7, -10, 2, 9 - b);
-      r('#1c1a2c', -9, -2 - a, 8, 2); r('#1c1a2c', 3, -2 - b, 8, 2);
-      r('#33507f', -11, -28, 22, 12); r('#466aa3', -11, -28, 3, 11); r('#243a61', 7, -28, 4, 12); r('#f4f1e6', -4, -28, 8, 10); r('#74a9ea', -1, -28, 3, 11); r('#4b7fc4', 1, -26, 1, 9);
-      e('#f7f9f4', 0, -13, 11, 5); r('#cfe0e6', -10, -11, 20, 2); r('#a9c5d2', -6, -9, 13, 1); r('#d6e8ef', -11, -17, 22, 2); r('#6fb0d0', -11, -16, 4, 3); r('#6fb0d0', 7, -16, 4, 3);
-      if (arm === 'up') {
-        r('#33507f', -16, -31, 6, 6); r('#466aa3', -16, -31, 6, 1); r('#33507f', -17, -38, 5, 8); r('#ecc7aa', -18, -43, 5, 5); r('#f7c93d', -19, -48, 6, 5); r('#fff3b0', -18, -47, 2, 2);
-      } else if (arm === 'out') {
-        r('#33507f', -17, -28, 6, 5); r('#466aa3', -17, -28, 6, 1); r('#ecc7aa', -21, -29, 4, 5);
-      } else {
-        r('#33507f', -15, -27, 4, 9); r('#466aa3', -15, -27, 1, 9); r('#ecc7aa', -15, -18, 4, 3);
-      }
-      r('#243a61', 11, -27, 4, 9); r('#ecc7aa', 11, -18, 4, 3);
-      r('#ecc7aa', -9, -46, 18, 18); r('#f8dcc4', -9, -44, 3, 10); r('#d19d80', 6, -45, 3, 16); r('#d19d80', -7, -29, 14, 1); r('#ecc7aa', -11, -39, 2, 4);
-      r('#f5f6f4', -10, -51, 20, 6); r('#fff', -8, -52, 14, 2); r('#c5ced6', -10, -46, 9, 1); r('#c5ced6', 8, -50, 3, 9); r('#f5f6f4', -11, -49, 3, 8);
-      r('#20293c', -8, -42, 7, 5); r('#20293c', 1, -42, 7, 5); r('#20293c', -1, -41, 2, 1); r('#7fa8d8', -7, -41, 2, 1); r('#7fa8d8', 2, -41, 2, 1); r('#7fa8d8', -6, -40); r('#7fa8d8', 3, -40);
-      r('#d19d80', -1, -37, 2, 3); r('#fff', -4, -33, 8, 2); r('#8d4a42', -4, -34, 8, 1); r('#d19d80', -6, -36, 1, 3);
-    };
-  }
-  const IMP = {
-    chaser: ['#d6f08a', '#9ccb55', '#6a9a3f', '#3c6331'],
-    shooter: ['#ffc4e4', '#e98fc4', '#b65a9a', '#743570'],
-    charger: ['#ffd0a0', '#ee8a4c', '#b9552f', '#73301f'],
-    shield: ['#bdf0f2', '#66b9c9', '#3f8399', '#27526b']
-  };
-  function impArt(type, step) {
-    const [l, m, d, k] = IMP[type], a = step === 1 ? 1 : 0, b = step === 2 ? 1 : 0;
-    return (r, e) => {
-      if (type === 'charger') {
-        // Broader, with bull horns and a snout.
-        r(k, -7, -2 - a, 5, 2); r(k, 3, -2 - b, 5, 2);
-        r('#fff0c8', -14, -21, 3, 6); r('#fff0c8', -13, -16, 5, 3); r('#fff0c8', 12, -21, 3, 6); r('#fff0c8', 9, -16, 5, 3); r('#d3b98a', -11, -14, 3, 1); r('#d3b98a', 9, -14, 3, 1);
-        e(m, 0, -10, 11, 8); e(d, 2, -6, 9, 4); e(m, -1, -10, 9, 6); r(l, -7, -16, 8, 1); r(l, -10, -13, 2, 4); r(k, -3, -19, 7, 2);
-        r('#fff', -6, -14, 4, 4); r('#fff', 3, -14, 4, 4); r(INK, -4, -13, 2, 3); r(INK, 5, -13, 2, 3); r(k, -7, -15, 3, 1); r(k, -5, -14, 3, 1); r(k, 6, -15, 3, 1); r(k, 4, -14, 2, 1);
-        r(l, -4, -9, 10, 5); r(k, -2, -7, 2, 2); r(k, 3, -7, 2, 2); r('#f2c14e', 0, -5, 3, 2);
-        return;
-      }
-      if (type === 'shield') {
-        // Helmeted guard; the riot plate is a separate sprite on the guarded side.
-        r(k, -6, -2 - a, 5, 2); r(k, 2, -2 - b, 5, 2);
-        e(m, 0, -10, 10, 8); e(d, 2, -6, 8, 4); e(m, -1, -10, 8, 6); r(l, -9, -12, 2, 4);
-        r('#c9d3e3', -9, -21, 19, 7); r('#c9d3e3', -7, -23, 15, 2); r('#f4f7fb', -7, -22, 8, 2); r('#8c9ab5', -10, -15, 21, 2); r('#2f4a8c', -9, -18, 19, 2); r('#fff', 0, -20, 2, 3);
-        r('#fff', -6, -13, 4, 4); r('#fff', 3, -13, 4, 4); r(INK, -4, -12, 2, 3); r(INK, 5, -12, 2, 3); r(INK, -3, -6, 7, 1);
-        return;
-      }
-      r(k, -5, -2 - a, 4, 2); r(k, 2, -2 - b, 4, 2); r(m, -8, -19, 3, 6); r(m, 6, -19, 3, 6); r(l, -8, -19, 1, 5); r(l, 6, -19, 1, 4);
-      e(m, 0, -9, 8, 7); e(d, 2, -6, 6, 4); e(m, -1, -9, 7, 5); r(l, -5, -14, 5, 1); r(l, -7, -12, 2, 3);
-      r('#fff', -5, -12, 4, 4); r('#fff', 2, -12, 4, 4); r(INK, -3, -11, 2, 3); r(INK, 4, -11, 2, 3);
-      r(k, -6, -13, 2, 1); r(k, -4, -12, 2, 1); r(k, 5, -13, 2, 1); r(k, 3, -12, 2, 1);
-      if (type === 'shooter') {
-        // Megaphone: the pink ones shout their shots.
-        r('#e6e9f2', 3, -7, 4, 3); r('#e6e9f2', 7, -8, 3, 5); r('#aab2c8', 3, -5, 7, 1); r('#d93a3f', 10, -10, 2, 9);
-        return;
-      }
-      r(INK, -3, -6, 7, 2); r('#fff', -2, -6); r('#fff', 1, -6); r('#fff', 3, -6);
-    };
-  }
-  const fallenArt = (r, e) => {
-    e(CREAM, 0, -6, 11, 5); r(CREAM, -10, -14, 3, 5); r(CREAM, 8, -14, 3, 5);
-    r(INK, -5, -8, 3, 1); r(INK, -4, -9, 1, 3); r(INK, 3, -8, 3, 1); r(INK, 4, -9, 1, 3); r('#e58a5a', -3, -4, 6, 1);
-  };
-  const plateSide = r => { r('#9fdcea', -2, -15, 5, 15); r('#e4fbff', -2, -15, 1, 15); r('#5f9fb8', 2, -14, 1, 14); r('#fff', 0, -9, 1, 4); };
-  const plateFront = r => { r('#9fdcea', -8, -13, 16, 12); r('#9fdcea', -6, -1, 12, 2); r('#e4fbff', -8, -13, 16, 1); r('#e4fbff', -8, -13, 1, 11); r('#5f9fb8', 7, -12, 1, 11); r('#fff', -1, -10, 2, 6); r('#fff', -3, -8, 6, 2); };
-  const poopArt = (r, e) => {
-    e('#8d5836', 0, -2, 6, 2); r('#a96f44', -5, -4, 9, 2); r('#a96f44', -4, -7, 7, 3); r('#c08a58', -3, -7, 3, 1); r('#a96f44', -2, -9, 4, 2); r('#c08a58', -1, -11, 2, 2); r('#6b3f26', -4, -5, 8, 1); r('#6b3f26', -2, -8, 5, 1);
-  };
-  const orbArt = (r, e) => { e('#e8557c', 0, 0, 3, 3); r('#ff9db4', -2, -2, 3, 2); r('#fff', -1, -2); };
-  const coinArt = r => { r('#f7c93d', -3, -3, 6, 6); r('#fff3b0', -2, -2, 2, 2); r('#c98d1f', -2, 2, 4, 1); };
-  const kitArt = r => {
-    r('#6d86b8', -4, -17, 8, 2); r('#6d86b8', -4, -16, 2, 3); r('#6d86b8', 2, -16, 2, 3);
-    r('#f4f1e6', -10, -14, 20, 13); r('#fff', -10, -14, 20, 1); r('#c9c2b0', -10, -3, 20, 2); r('#c9c2b0', 8, -13, 2, 11); r('#d93a3f', -2, -12, 4, 9); r('#d93a3f', -4, -10, 8, 4);
-  };
   // The bundle follows the aim, so it is re-plotted for each angle instead of being
   // rotated as an image: pixels stay square and the outline stays one pixel wide.
   const BUNDLE_W = 22, BUNDLE_H = 11;
@@ -204,13 +102,15 @@ const VoidArt = (() => {
   }
 
   // --- Presentation motion --------------------------------------------------
-  let room = null, clock = 0, actors = new Map(), bits = [], trauma = 0;
+  let room = null, clock = 0, actors = new Map(), bits = [], trauma = 0, blasts = new Set(), casts = [0, 0];
   function reset(game) {
     room = game.room;
     clock = game.time;
     actors = new Map();
     bits = [];
     trauma = 0;
+    blasts = new Set();
+    casts = [0, 0];
   }
   function addBit(kind, x, y, z, vx, vy, vz, life, size, spin = 0) {
     if (bits.length < 90) bits.push({ kind, x, y, z, vx, vy, vz, age: 0, life, size, spin });
@@ -230,9 +130,16 @@ const VoidArt = (() => {
       addBit('dust', x + Math.cos(a) * 6, y + Math.sin(a) * 3, 1, Math.cos(a) * speed, Math.sin(a) * speed * .7, 12, .36, 5.5);
     }
   }
+  function blast(x, y, radius) {
+    for (let i = 0; i < 14; i++) {
+      const a = i / 14 * TAU + x, far = radius * (i % 2 ? .75 : .35);
+      addBit('fire', x + Math.cos(a) * far * .5, y + Math.sin(a) * far * .5, 4, Math.cos(a) * far * 1.4, Math.sin(a) * far * 1.4, 120 + i % 3 * 40, .45 + i % 3 * .1, i % 2 ? 6 : 9);
+    }
+    trauma = Math.max(trauma, .5);
+  }
   function track(key, actor, dt) {
     let m = actors.get(key);
-    if (!m) actors.set(key, m = { x: actor.x, y: actor.y, stride: 0, go: 0, flash: 0, hp: actor.hp, side: 1, squash: 0, cd: actor.cd, thrown: 0 });
+    if (!m) actors.set(key, m = { x: actor.x, y: actor.y, stride: 0, go: 0, flash: 0, hp: actor.hp, side: 1, squash: 0, cd: actor.cd, thrown: 0, raised: 0 });
     const moved = Math.hypot(actor.x - m.x, actor.y - m.y), jumped = moved > 60;
     if (dt > 0) {
       const moving = !jumped && moved / dt > 14 ? 1 : 0;
@@ -240,6 +147,7 @@ const VoidArt = (() => {
       if (!jumped) m.stride += moved;
       m.squash = Math.max(0, m.squash - dt / .16);
       m.thrown = Math.max(0, m.thrown - dt);
+      m.raised = Math.max(0, m.raised - dt);
     }
     // A wide dead zone stops figures flickering when aiming straight up or down.
     const c = Math.cos(actor.face || 0);
@@ -282,7 +190,11 @@ const VoidArt = (() => {
         impact(b.x + (p.x - b.x) * .25, b.y + 6, 40, true);
         m.squash = 1;
       }
-      if (b.cd > m.cd + .2) m.thrown = .22;
+      // Boss Practice and online matches fire from their own cooldowns.
+      const { volley = 0, strike = 0 } = game.mode === 'bossPractice' && game.practiceCooldowns || {};
+      if (b.cd > m.cd + .2 || volley > casts[0] + .2) m.thrown = .22;
+      if (strike > casts[1] + .2) m.raised = .4;
+      casts = [volley, strike];
       m.flash = b.flash;
       m.cd = b.cd;
     }
@@ -295,6 +207,13 @@ const VoidArt = (() => {
       if (big) for (let i = 0; i < 16; i++) addBit('bill', m.x, m.y, 30, Math.cos(i) * 150, Math.sin(i) * 110, 150 + i % 4 * 30, 1.2, 1.3, i);
       else addBit('fallen', m.x, m.y + 12, 2, Math.cos(a) * 150, Math.sin(a) * 150, 90, .5, 1, m.side);
     }
+    const struck = new Set();
+    for (const h of game.room.hazards) if (h.done) {
+      const key = h.x + '|' + h.y;
+      struck.add(key);
+      if (!blasts.has(key)) blast(h.x, h.y, h.r);
+    }
+    blasts = struck;
     for (const q of bits) {
       q.age += dt;
       q.x += q.vx * dt;
@@ -339,20 +258,40 @@ const VoidArt = (() => {
     stamp('hero' + frame + away, heroArt(frame, away), x, foot - Math.round(height / cell), m.side < 0, false, 1 + m.squash * .18, 1 - m.squash * .22);
     if (!away) weapon(p, height);
   }
-  function boss(b) {
-    const m = actors.get('boss') || { stride: 0, go: 0, side: 1, squash: 0, thrown: 0 },
-      step = m.go > .4 ? 1 + Math.floor(m.stride / 9) % 2 : 0, pose = m.thrown > 0 ? 'out' : b.grace <= 0 && b.stun <= 0 && b.cd < .3 ? 'up' : 'rest',
+  function boss(b, chapter, practising) {
+    const m = actors.get('boss') || { stride: 0, go: 0, side: 1, squash: 0, thrown: 0, raised: 0 },
+      step = m.go > .4 ? 1 + Math.floor(m.stride / 9) % 2 : 0, pose = m.raised > 0 ? 'up' : m.thrown > 0 ? 'out' : practising ? 'rest' : b.grace <= 0 && b.stun <= 0 && b.cd < .3 ? 'up' : 'rest',
       x = X(b.x), foot = Y(b.y + 20);
     shadow(x, foot, 15);
     // The sprite faces left, toward its throwing arm.
-    stamp('boss' + step + pose, bossArt(step, pose), x - m.side * Math.round(Math.sin(m.squash * Math.PI) * 3), foot - (step ? 1 : Math.sin(clock * 5) > .3 ? 1 : 0), m.side > 0, b.flash > .04);
+    stamp('boss' + chapter + step + pose, bossArts[chapter - 1](step, pose), x - m.side * Math.round(Math.sin(m.squash * Math.PI) * 3), foot - (step ? 1 : Math.sin(clock * 5) > .3 ? 1 : 0), m.side > 0, b.flash > .04);
   }
-  function mob(e) {
+  function barrel(e, x, y) {
+    const c = Math.cos(e.face), s = Math.sin(e.face);
+    for (const [grow, color] of [[1, INK], [0, '#e9dcff']]) for (let i = 5; i <= 17 + grow; i++) {
+      const w = (i > 13 ? 6 : 4) + grow * 2;
+      box(color, Math.round(x + c * i - w / 2), Math.round(y + s * i - w / 2), w, w);
+    }
+    box('#4b3580', Math.round(x + c * 17) - 1, Math.round(y + s * 17) - 1, 3, 3);
+  }
+  function mob(e, chapter) {
     const m = actors.get(e.id) || { stride: 0, go: 0, side: 1, squash: 0 }, step = m.go > .4 ? 1 + Math.floor(m.stride / 10) % 2 : 0,
       wind = e.type === 'charger' && e.charge <= 0 && e.t < .5 && e.stun <= 0, x = X(e.x) + (wind ? Math.floor(clock * 30) % 2 : 0), foot = Y(e.y + e.r * .7),
       guard = e.type === 'shield' && e.broken <= 0, c = Math.cos(e.face), s = Math.sin(e.face), front = Math.abs(s) > .8;
     const plate = () => stamp(front ? 'plateFront' : 'plateSide', front ? plateFront : plateSide, x + Math.round(c * 12), foot + Math.round(s * 6), c < 0);
-    shadow(x, foot, e.r > 18 ? 11 : 9);
+    if (e.type === 'turret') {
+      shadow(x, foot, 14);
+      if (s < 0) barrel(e, x, foot - 12);
+      stamp('turret', impArt('turret', 0), x, foot, m.side < 0, e.flash > .02, 1 + m.squash * .12, 1 - m.squash * .15);
+      if (s >= 0) barrel(e, x, foot - 12);
+      return;
+    }
+    if (chapter === 3 && e.type === 'shooter') {
+      shadow(x, foot + 2, 8);
+      stamp('drone' + Math.floor(clock * 24) % 2, impArt('drone', Math.floor(clock * 24) % 2), x, foot - 4 - Math.round(Math.sin(e.age * 5) * 2), m.side < 0, e.flash > .02, 1 + m.squash * .24, 1 - m.squash * .3);
+      return;
+    }
+    shadow(x, foot, e.r > 18 ? 11 : e.r < 12 ? 6 : 9);
     if (guard && s < -.2) plate();
     stamp(e.type + step, impArt(e.type, step), x, foot - (step === 1 ? 2 : 0), m.side < 0, e.flash > .02, 1 + m.squash * .24, 1 - m.squash * .3);
     if (guard && s >= -.2) plate();
@@ -384,6 +323,9 @@ const VoidArt = (() => {
         box(INK, x - 1, y - 1, w + 2, 6);
         box('#c7e09b', x, y, w, 4);
         box('#4c7a4c', x + (w >> 1), y + 1, 1, 2);
+      } else if (q.kind === 'fire') {
+        const w = Math.max(2, Math.round(q.size * (1 - k * .6)));
+        box(k < .2 ? '#fff6d8' : k < .45 ? '#ffd15c' : k < .7 ? '#ff7a3c' : '#5a4152', x - (w >> 1), y - (w >> 1), w, w);
       } else if (q.kind === 'dust') {
         const w = k < .45 ? 3 : k < .75 ? 2 : 1;
         box('#cfd4ea', x, y - w, w, w);
@@ -407,75 +349,20 @@ const VoidArt = (() => {
 
   // --- Scenery: painted once on the same grid ---------------------------------
   const EDGE = 130;
-  let scenery = null, sceneLeft = 0, sceneTop = 0;
-  function paintScenery() {
+  let sceneLeft = 0, sceneTop = 0;
+  function paintScenery(chapter) {
     const keep = [g, left, top];
     sceneLeft = Math.floor((ARENA.left - EDGE) / cell);
     sceneTop = Math.floor((ARENA.top - EDGE) / cell);
     const size = Math.ceil((ARENA.size + EDGE * 2) / cell);
-    scenery = surface(size, size);
-    g = scenery.getContext('2d');
+    const image = surface(size, size);
+    g = image.getContext('2d');
     left = sceneLeft;
     top = sceneTop;
     const x0 = X(ARENA.left), y0 = Y(ARENA.top), x1 = X(ARENA.right), y1 = Y(ARENA.bottom), cx = X(ARENA.centerX), cy = Y(ARENA.centerY);
-    box('#0d1024', 0, 0, size, size);
-    // Audience in the dark, kept close to black so it never reads as an enemy.
-    for (let y = y0 + 4, row = 0; y < size; y += 22, row++) for (let x = (row % 2) * 9 - 4, n = row * 5; x < size; x += 19, n++) {
-      if (x > x0 - 16 && x < x1 + 8 && y < y1 + 18) continue;
-      const tone = ['#1e2447', '#252a50', '#1b203f'][n % 3], face = ['#3d3350', '#2f2943', '#463a54'][n * 7 % 3], hat = n * 11 % 5;
-      box(tone, x, y + 9, 13, 9); box(tone, x + 2, y + 8, 9, 1);
-      box(face, x + 3, y, 7, 8); box(face, x + 2, y + 1, 9, 5);
-      if (hat < 3) { box(['#5a2338', '#2b4076', '#2a2440'][hat], x + 2, y - 2, 9, 4); box(['#5a2338', '#2b4076', '#2a2440'][hat], x + 3, y - 3, 7, 1); }
-    }
-    // Tiled floor.
-    for (let y = y0, j = 0; y < y1; y += 16, j++) for (let x = x0, i = 0; x < x1; x += 16, i++) {
-      const w = Math.min(16, x1 - x), h = Math.min(16, y1 - y), odd = i + j & 1, n = (i * 73 + j * 151) % 97;
-      box(odd ? '#2b3a63' : '#27345a', x, y, w, h);
-      box(odd ? '#334471' : '#2e3d68', x, y, w, 1);
-      if (h === 16) box('#1f2a4b', x, y + 15, w, 1);
-      if (n < 30 && w > 14) box('#354777', x + n % 13, y + n % 11 + 2, 2, 1);
-      if (n > 80 && w > 14) box('#202b4d', x + n % 12, y + n % 9 + 3, 1, 2);
-    }
-    const loop = (r, c) => { for (let i = 0; i < r * 9; i++) { const a = i / (r * 9) * TAU; box(c, Math.round(cx + Math.cos(a) * r), Math.round(cy + Math.sin(a) * r * .72)); } };
-    for (const [r, c] of [[92, '#c79a45'], [91, '#c79a45'], [88, '#3c5088'], [74, '#3c5088']]) loop(r, c);
-    const cross = (x, y) => { box('#d8b25e', x - 1, y, 3, 1); box('#d8b25e', x, y - 1, 1, 3); };
-    for (let i = 0; i < 32; i++) cross(Math.round(cx + Math.cos(i / 32 * TAU) * 81), Math.round(cy + Math.sin(i / 32 * TAU) * 58));
-    g.globalAlpha = .1;
-    oval('#ffe9a8', cx, cy, 128, 88);
-    for (const [x, y] of [[-118, -112], [116, -104], [-108, 126], [122, 118]]) oval('#ffe9a8', cx + x, cy + y, 44, 28);
-    g.globalAlpha = 1;
-    for (let i = 0; i < 18; i++) {
-      const x = x0 + 14 + i * 97 % (x1 - x0 - 30), y = y0 + 16 + i * 71 % (y1 - y0 - 30);
-      box('#0b0d2260', x + 1, y + 1, 7, 5); box('#cfc7b4', x, y, 7, 5); box('#958d7c', x + 1, y + 1, 4, 1); box('#a83445', x + 1, y + 3, 2, 1);
-    }
-    for (let i = 0; i < 170; i++) box(['#a83445', '#b99750', '#aaa89f', '#4d74b4'][i % 4], x0 + 4 + (i * 97 + 13) % (x1 - x0 - 8), y0 + 8 + (i * 61 + 7) % (y1 - y0 - 12), i % 3 ? 1 : 2, 1);
-    // Stage edge.
-    for (const x of [x0 - 4, x1]) { box('#53321f', x, y0, 4, y1 - y0 + 4); box('#d8a548', x === x1 ? x : x + 3, y0, 1, y1 - y0); box(INK, x === x1 ? x + 4 : x - 1, y0, 1, y1 - y0 + 12); }
-    box('#d8a548', x0 - 4, y1, x1 - x0 + 8, 1); box('#7a4c2c', x0 - 4, y1 + 1, x1 - x0 + 8, 4); box('#53321f', x0 - 4, y1 + 5, x1 - x0 + 8, 7); box(INK, x0 - 5, y1 + 12, x1 - x0 + 10, 2);
-    for (let x = x0; x < x1; x += 32) box('#2c1a16', x, y1 + 5, 1, 7);
-    // Curtain, wooden sill and the red step below it: 53 pixels above the floor.
-    const t = y0 - 53;
-    for (let x = 0; x < size; x++) box(['#5b1329', '#711830', '#8d2036', '#a92b3c', '#bd3a45', '#a92b3c', '#8d2036'][Math.min(6, Math.floor(x % 20 / 3))], x, 0, 1, t + 40);
-    box('#8d6428', 0, 0, size, Math.max(0, t));
-    box('#d8a548', 0, t, size, 3);
-    for (let x = 0; x < size; x++) { const d = Math.round(5 * Math.sin(x % 20 / 20 * Math.PI)); box('#d8a548', x, t + 3, 1, d); box('#8d6428', x, t + 3 + d); }
-    box('#7a4c2c', 0, t + 38, size, 2); box('#53321f', 0, t + 40, size, 3); box('#2c1a16', 0, t + 43, size, 1);
-    for (let x = 0; x < size; x += 32) box('#2c1a16', x, t + 39, 1, 4);
-    box('#a92b3c', 0, t + 44, size, 4); box('#7d1f33', 0, t + 48, size, 3); box('#16152c', 0, t + 51, size, 2);
-    for (let x = 2; x < size; x += 12) { box('#e3b85c', x, t + 47, 3, 1); box('#e3b85c', x + 1, t + 46, 1, 3); }
-    for (const at of [-150, -54, 38, 134]) {
-      const x = cx + at;
-      box('#d8a548', x, t + 8, 2, 34); box('#f2d080', x, t + 6, 2, 2);
-      for (let i = 0; i < 8; i++) box(i % 2 ? '#f1ead8' : '#c33443', x + 2, t + 10 + i * 2, 18 - (i > 5 ? i - 5 : 0), 2);
-      box('#2f4a8c', x + 2, t + 10, 8, 7);
-      for (let i = 0; i < 6; i++) box('#fff', x + 3 + i % 3 * 2 + (i > 2 ? 1 : 0), t + 11 + Math.floor(i / 3) * 3);
-    }
-    for (const at of [-98, 98]) {
-      const x = cx + at;
-      box(INK, x - 11, t + 20, 22, 27); box('#8a5832', x - 10, t + 21, 20, 25); box('#a86f40', x - 10, t + 21, 20, 4); box('#6d4427', x + 6, t + 25, 4, 21);
-      box('#e6c878', x - 4, t + 30, 8, 8); box('#2f4a8c', x - 3, t + 31, 6, 6); box('#fff', x - 1, t + 33, 2, 2); box('#222', x - 1, t + 13, 1, 8); box('#444', x - 2, t + 12, 3, 3);
-    }
+    VoidStages.paint(chapter, { g, X, Y, size, x0, y0, x1, y1, cx, cy, box, oval });
     [g, left, top] = keep;
+    return image;
   }
   function blit(image, x, y) {
     ctx.save();
@@ -483,10 +370,45 @@ const VoidArt = (() => {
     ctx.drawImage(image, x * cell, y * cell, image.width * cell, image.height * cell);
     ctx.restore();
   }
-  function floor() {
+  function floor(game) {
     measure();
-    if (!scenery) paintScenery();
-    blit(scenery, sceneLeft, sceneTop);
+    if (!scenery.has(game.chapter)) scenery.set(game.chapter, paintScenery(game.chapter));
+    blit(scenery.get(game.chapter), sceneLeft, sceneTop);
+  }
+  // The arrows move at the speed the belt carries fighters.
+  function belts() {
+    for (const belt of CONVEYORS) {
+      const y = Y(belt.y + belt.height / 2), from = X(ARENA.left + 17) + 9, to = X(ARENA.right - 17) - 9, gap = 24, turn = belt.direction,
+        slide = ((clock * 70 / cell * turn) % gap + gap) % gap;
+      for (let x = from - gap + Math.floor(slide); x < to; x += gap) for (let i = -5; i <= 5; i++) {
+        const at = x + turn * (5 - Math.abs(i));
+        if (at >= from && at + 3 <= to) box(i < 0 ? '#e0b34c' : '#b0893a', at, y + i, 3, 1);
+      }
+    }
+  }
+  // Warned strikes: the outer ring is the exact blast area, the inner ring is the countdown.
+  function warning(h) {
+    if (h.done) return;
+    const x = X(h.x), y = Y(h.y), radius = h.r / cell, k = clamp(1 - h.t / h.max, 0, 1), hot = h.t < .5 && Math.floor(h.t * 14) % 2;
+    oval(hot ? '#ff6a4a60' : '#ff5a4030', x, y, Math.round(radius), Math.round(radius));
+    ring('#ff7a55', x, y, radius, 2, 6);
+    ring('#ffc08a', x, y, radius * k, 1);
+    box(INK, x - 2, y - 8, 5, 16); box('#ffe38a', x - 1, y - 7, 3, 9); box('#ffe38a', x - 1, y + 4, 3, 3);
+  }
+  function missile(h) {
+    if (!h.done && h.t < .42) stamp('missile', missileArt, X(h.x), Y(h.y - h.t * 900));
+  }
+  function field(z) {
+    const x = X(z.x), y = Y(z.y), radius = z.r / cell, c = z.kind === 'settle' ? '#f7d782' : z.kind === 'pull' ? '#a6e5f0' : '#d9fb76';
+    oval(c + '1c', x, y, Math.round(radius), Math.round(radius));
+    ring(c, x, y, radius, 2, 6);
+    if (z.kind === 'pull') ring(c, x, y, radius * (1 - clock * 2 % 1), 1, 3);
+  }
+  function shot(s) {
+    const a = Math.atan2(s.vy, s.vx), x = X(s.x), y = Y(s.y);
+    if (s.kind === 'shard') {
+      for (let i = -4; i <= 4; i++) box(i > 1 ? '#fff' : '#ffafc5', Math.round(x + Math.cos(a) * i) - 1, Math.round(y + Math.sin(a) * i) - 1, i > 2 ? 1 : 2, i > 2 ? 1 : 2);
+    } else for (const radius of [6, 10]) ring(s.kind === 'echo' ? '#9ff7d1' : s.kind === 'clone' ? '#d4b1ff' : '#fff0a5', x - Math.round(Math.cos(a) * 3), y - Math.round(Math.sin(a) * 3), radius, 2, 0, a - .9, a + .9);
   }
   // Everything that stands on the floor, drawn small and enlarged as one picture.
   function figures(game, jumpHeight, heroVisible) {
@@ -497,6 +419,9 @@ const VoidArt = (() => {
     g.clearRect(0, 0, width, height);
     left = Math.floor((camera.x - camera.viewWidth / 2) / cell) - 7;
     top = Math.floor((camera.y - camera.viewHeight / 2) / cell) - 7;
+    if (game.chapter === 2) belts();
+    for (const z of room.fields) field(z);
+    for (const h of room.hazards) warning(h);
     if (room.pickup && !room.pickup.used) {
       const kit = room.pickup;
       shadow(X(kit.x), Y(kit.y + 12), 10);
@@ -506,12 +431,14 @@ const VoidArt = (() => {
       ring('#d9fb76', X(p.x), Y(p.y), PLAYER_ABILITIES.landing.radius / cell, 1, 4);
       oval('#0b0d22b0', X(p.x), Y(p.y + 13), 7, 2);
     }
-    const list = room.mobs.filter(e => e.hp > 0 && IMP[e.type]).map(e => [e.y, () => mob(e)]);
+    const list = room.mobs.filter(e => e.hp > 0 && IMP[e.type]).map(e => [e.y, () => mob(e, game.chapter)]);
     for (const c of room.clones) list.push([c.y, () => { g.globalAlpha = .45; hero(c); g.globalAlpha = 1; }]);
-    if (game.boss && !game.boss.dead) list.push([game.boss.y + 8, () => boss(game.boss)]);
+    if (game.boss && !game.boss.dead) list.push([game.boss.y + 8, () => boss(game.boss, game.chapter, game.mode === 'bossPractice' || game.pausedFrom === 'bossPractice')]);
     if (heroVisible) list.push([p.y, () => hero(p, jumpHeight)]);
     for (const [, show] of list.sort((a, b) => a[0] - b[0])) show();
     for (const s of room.swings) slash(s);
+    for (const s of room.shots) shot(s);
+    for (const h of room.hazards) missile(h);
     particles();
     for (const e of room.effects) {
       const k = 1 - e.life / e.max;
@@ -531,22 +458,73 @@ const VoidArt = (() => {
     ctx.fillStyle = fade;
     ctx.fillRect(0, 0, camera.width, height);
   }
-  // Boss entrance strip: the same sprite on another canvas.
-  function portrait(paint, width, height) {
-    const keep = g, k = Math.max(1, Math.floor(height / 56));
+  // The same sprites on another canvas, in whole pixels: Boss strip and Guide cards.
+  function figure(paint, width, height, art, tall) {
+    const keep = g, k = Math.max(1, Math.floor(height / tall));
     g = paint;
     paint.save();
     paint.imageSmoothingEnabled = false;
     paint.translate(Math.round(width / 2), height);
     paint.scale(k, k);
-    stamp('boss0rest', bossArt(0, 'rest'), 0, 3, true);
+    stamp(...art);
     paint.restore();
     g = keep;
   }
+  const portrait = (paint, width, height, chapter) => figure(paint, width, height, ['boss' + chapter + '0rest', bossArts[chapter - 1](0, 'rest'), 0, 3, true], 58);
+  const card = (paint, width, height, kind) => {
+    const chapter = ['biden', 'pooh', 'mojtaba'].indexOf(kind) + 1;
+    if (chapter) figure(paint, width, height, ['boss' + chapter + '0rest', bossArts[chapter - 1](0, 'rest'), 0, -1, true], 60);
+    else if (kind === 'trump') figure(paint, width, height, ['hero0false', heroArt(0, false), 0, -2], 40);
+    else figure(paint, width, height, [kind + '0', impArt(kind, 0), 0, -6], 40);
+  };
+
+  // --- Main menu --------------------------------------------------------------
+  // Three rivals behind Donald on the debate stage. `at` is the stage position and
+  // size that VoidScene picked for this screen, in CSS pixels.
+  let backdrop = null, backdropKey = '';
+  function menu(at, time) {
+    const keep = [g, left, top, cell], k = Math.max(1, Math.round(at.unit * 1.5 * viewDpr)) / viewDpr,
+      width = Math.ceil(camera.width / k), height = Math.ceil(camera.height / k), x = Math.round(at.x / k), floorY = Math.round(at.y / k), key = [width, height, x, floorY].join();
+    if (key !== backdropKey) {
+      backdropKey = key;
+      backdrop = surface(width, height);
+      layer = null;
+      g = backdrop.getContext('2d');
+      const y = floorY - 26;
+      for (let j = 0; j < height; j++) for (let i = 0; i < width; i++) box(Math.floor((Math.atan2(j - y, i - x) + Math.PI) / TAU * 28) % 2 ? '#1e3157' : '#16233f', i, j);
+      box('#0f1a30', 0, floorY + 4, width, height);
+      box('#e3b85c', 0, floorY + 3, width, 1); box('#a92b3c', 0, floorY + 4, width, 4); box('#7d1f33', 0, floorY + 8, width, 2); box(INK, 0, floorY + 10, width, 1);
+      // Plain trim beside the figures on wide screens, where menu links sit on it.
+      for (let i = width > height ? x - 48 : x % 12 - 12; i < width; i += 12) { box('#e3b85c', i - 1, floorY + 6, 3, 1); box('#e3b85c', i, floorY + 5, 1, 3); }
+      for (let i = 0; i < 40; i++) box(['#a83445', '#b99750', '#4d74b4'][i % 3], i * 97 % width, floorY + 14 + i * 61 % Math.max(1, height - floorY), 2, 1);
+    }
+    const image = layer && layer.menu === key ? layer : surface(width, height);
+    image.menu = key;
+    layer = image;
+    g = layer.getContext('2d');
+    g.imageSmoothingEnabled = false;
+    g.clearRect(0, 0, width, height);
+    g.drawImage(backdrop, 0, 0);
+    cell = 1.8;
+    left = -x;
+    top = -floorY - 9;
+    actors.clear();
+    const beat = calm ? 0 : time / 1000;
+    [[-32, 0], [31, 2], [0, 1]].forEach(([dx, i]) => {
+      const lift = !calm && Math.sin(beat * 1.9 + i * 1.7) > .55 ? 1 : 0, high = i === 1 ? 7 : 0;
+      shadow(x + dx, floorY + 2 - high, 15);
+      stamp('boss' + (i + 1) + '0rest', bossArts[i](0, 'rest'), x + dx, floorY + 2 - high - lift, i === 0);
+    });
+    const p = { x: -7 * cell, y: -13, face: -.32 + Math.round(Math.sin(beat * 2.4) * 1.4) * .1 };
+    hero(p);
+    ctx.save();
+    ctx.imageSmoothingEnabled = false;
+    ctx.drawImage(layer, 0, 0, width * k, height * k);
+    ctx.restore();
+    [g, left, top, cell] = keep;
+  }
   return Object.freeze({
-    // Stage one only for now; the other arenas keep their current look.
-    active: game => supported && game.chapter === 1 && game.mode !== 'bossPractice',
-    drawsMob: type => type in IMP,
-    supported, update, shake, veil, floor, figures, portrait
+    // Browsers that cannot create canvases keep the plain drawing in render.js.
+    supported, update, shake, veil, floor, figures, portrait, card, menu
   });
 })();

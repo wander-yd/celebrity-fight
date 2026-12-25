@@ -16,7 +16,7 @@ const VoidReleases = Object.freeze({
       "changes": [
         "New look for the main menu, combat display, pause, upgrades and results. One bar shows wave progress, then Boss health, and each Boss gets an entrance strip.",
         "Pause and results can return to the main menu. Results keep a best score in this browser.",
-        "The Biden stage has new pixel art: stage set, Donald, Biden and minions, with walking, swinging and landing motion and hit effects. Combat rules are unchanged."
+        "All three stages, every character, the online arena and the main menu have new pixel art, with walking, swinging, throwing and landing motion, falling missiles and hit effects. Combat rules are unchanged."
       ],
       "verification": "Automated regressions passed. Layouts were checked at desktop, phone portrait and phone landscape sizes in an emulated browser. Real phones still need a playtest."
     },

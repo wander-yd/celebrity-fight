@@ -283,7 +283,7 @@ function drawMob(e, paint = ctx, chapter = game.chapter, overlayOnly = false) {
       ctx.stroke();
       ctx.restore();
     }
-  } else if (e.type === 'turret') {
+  } else if (e.type === 'turret' && !overlayOnly) {
     ctx.fillStyle = '#685779';
     ctx.fillRect(-23, 5, 46, 13);
     ellipse(0, -4, 19, 19, color);
@@ -312,7 +312,7 @@ function drawMob(e, paint = ctx, chapter = game.chapter, overlayOnly = false) {
     ellipse(-e.r * .36, -7, 4, 5, '#30253a');
     ellipse(e.r * .36, -7, 4, 5, '#30253a');
   }
-  if (chapter === 3 && e.type === 'shooter') {
+  if (!overlayOnly && chapter === 3 && e.type === 'shooter') {
     ctx.strokeStyle = '#dbc2e0';
     ctx.lineWidth = 3;
     for (const k of [-1, 1]) {
@@ -373,18 +373,18 @@ function draw() {
   ctx.translate(camera.width / 2, camera.height / 2);
   ctx.scale(camera.scale, camera.scale);
   ctx.translate(-camera.x, -camera.y);
-  const pixels = VoidArt.active(g);
+  const pixels = VoidArt.supported;
   if (pixels) {
     VoidArt.update(g);
     const kick = VoidArt.shake();
     ctx.translate(kick.x, kick.y);
-    VoidArt.floor();
+    VoidArt.floor(g);
   } else {
     ctx.fillStyle = theme.floor;
     ctx.fillRect(ARENA.left, ARENA.top, ARENA.size, ARENA.size);
     drawFloor(theme);
   }
-  if (g.chapter === 2) for (const belt of CONVEYORS) {
+  if (g.chapter === 2 && !pixels) for (const belt of CONVEYORS) {
     const y = belt.y;
     ctx.fillStyle = '#17231e';
     ctx.fillRect(ARENA.left + 17, y, ARENA.size - 34, belt.height);
@@ -417,17 +417,19 @@ function draw() {
     text('HEAL +' + PLAYER_ABILITIES.health.supplyHeal + ' / CONTINUE', pickup.x, pickup.y + 32, 12, '#e8f5db', 'center', true);
   }
   for (const z of r.fields) {
-    ellipse(z.x, z.y, z.r, z.r, '#f7d77d17');
-    ctx.strokeStyle = z.kind === 'settle' ? '#f7d782' : z.kind === 'pull' ? '#a6e5f0' : '#d9fb76';
-    ctx.lineWidth = 2;
-    ctx.setLineDash([10, 7]);
-    ctx.beginPath();
-    ctx.arc(z.x, z.y, z.r, 0, Math.PI * 2);
-    ctx.stroke();
-    ctx.setLineDash([]);
+    if (!pixels) {
+      ellipse(z.x, z.y, z.r, z.r, '#f7d77d17');
+      ctx.strokeStyle = z.kind === 'settle' ? '#f7d782' : z.kind === 'pull' ? '#a6e5f0' : '#d9fb76';
+      ctx.lineWidth = 2;
+      ctx.setLineDash([10, 7]);
+      ctx.beginPath();
+      ctx.arc(z.x, z.y, z.r, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.setLineDash([]);
+    }
     text((z.kind === 'settle' ? 'SETTLEMENT' : z.kind === 'pull' ? 'PULL' : 'SLOW ZONE') + ' ' + z.life.toFixed(1) + 's', z.x, z.y - z.r + 20, 11, '#ffe9ab', 'center', true);
   }
-  for (const h of r.hazards) {
+  if (!pixels) for (const h of r.hazards) {
     ellipse(h.x, h.y, h.r, h.r, h.done ? '#ffb97566' : '#ff725020');
     ctx.strokeStyle = '#ffa07d';
     ctx.lineWidth = 2;
@@ -438,7 +440,7 @@ function draw() {
       text('!', h.x, h.y + 4, 11, '#ffe1a4', 'center', true);
     }
   }
-  for (const s of r.shots) {
+  if (!pixels) for (const s of r.shots) {
     const a = Math.atan2(s.vy, s.vx);
     ctx.save();
     ctx.translate(s.x, s.y);
@@ -462,7 +464,7 @@ function draw() {
   if (pixels) {
     VoidArt.figures(g, jumpHeight, heroVisible);
     for (const c of r.clones) text('CROSSFIRE ' + c.life.toFixed(1) + 's', c.x, c.y + 30, 10, '#d5bbff', 'center');
-    for (const e of r.mobs) if (e.hp > 0) drawMob(e, ctx, g.chapter, VoidArt.drawsMob(e.type));
+    for (const e of r.mobs) if (e.hp > 0) drawMob(e, ctx, g.chapter, true);
     drawBoss(true);
   } else drawFigures(r, p, jumpHeight, heroVisible);
   for (const l of r.labels) {
@@ -508,7 +510,7 @@ function draw() {
   if (pixels) VoidArt.veil();
   drawOpponentArrow();
 }
-// Plain figures and combat effects, used by every arena without pixel artwork.
+// Plain figures and combat effects, for browsers that cannot create the pixel layers.
 function drawFigures(r, p, jumpHeight, heroVisible) {
   for (const c of r.clones) {
     ctx.save();

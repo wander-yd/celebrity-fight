@@ -34,18 +34,26 @@ const redraw = h => {
   h.run('draw()');
   return images(h);
 };
-test('stage one uses the pixel artwork; other arenas and Boss Practice keep the plain drawing', () => {
+test('every stage, Boss Practice and the main menu use the pixel artwork', () => {
   const h = start();
   // The floor and the enlarged figure layer.
-  assert.equal(redraw(h), 2);
-  for (const chapter of [2, 3]) {
-    h.run(`game.chapter=${chapter};game.setupChapter()`);
-    assert.equal(redraw(h), 0);
+  for (const chapter of [1, 2, 3]) {
+    h.run(`game.debugJump(${chapter},true)`);
+    assert.equal(redraw(h), 2, 'chapter ' + chapter);
   }
-  h.run("game.chapter=1;game.setupChapter();game.mode='bossPractice';game.createBoss()");
-  assert.equal(redraw(h), 0);
+  h.run('game.startBossPractice()');
+  assert.equal(redraw(h), 2);
+  h.run("game.mode='menu'");
+  assert.equal(redraw(h), 1);
 });
-test('a browser that cannot create canvases still draws stage one', () => {
+test('each minion, Boss and Donald has a Guide picture', () => {
+  const h = start();
+  h.run(`var pictures=0;var paper=new Proxy({},{get:(t,k)=>k==='drawImage'?()=>pictures++:()=>{},set:()=>true})`);
+  const kinds = [...h.run('Object.keys(VoidArena.TYPES).join()').split(','), 'trump', 'biden', 'pooh', 'mojtaba'];
+  for (const kind of kinds) h.run(`VoidArt.card(paper,140,120,'${kind}')`);
+  assert.equal(h.run('pictures'), kinds.length);
+});
+test('a browser that cannot create canvases still draws the fight', () => {
   const h = harness();
   h.click('start');
   h.drawCalls.length = 0;
@@ -53,16 +61,20 @@ test('a browser that cannot create canvases still draws stage one', () => {
   assert.equal(images(h), 0);
   assert.ok(h.drawCalls.some(call => call[0] === 'fill'));
 });
-test('drawing fights, hits, jumps and deaths never changes combat state', () => {
-  const h = start();
-  h.run(`game.random=()=>.5;game.player.inv=0;for(const [type,x] of [['chaser',430],['shooter',250],['charger',300],['shield',450],['splitter',500],['turret',200]])game.spawnMob(type,game.room,{x,y:360});game.createBoss();game.boss.grace=0;game.boss.cd=.2;`);
-  for (let i = 0; i < 180; i++) {
-    h.run(`game.step(1/60,{mx:${i % 40 < 20 ? 1 : -1},my:0,attack:true,jump:${i % 100 === 50},aim:{x:game.player.x+100,y:game.player.y}})`);
-    const before = h.run('JSON.stringify([game.player,game.boss,game.room,game.time,game.score])');
+test('drawing fights, hits, jumps, strikes and deaths never changes combat state', () => {
+  const state = 'JSON.stringify([game.player,game.boss,game.room,game.time,game.score])';
+  for (const chapter of [1, 2, 3]) {
+    const h = start();
+    h.run(`game.debugJump(${chapter},true);game.spawnTimer=999;game.random=()=>.5;game.player.inv=0;for(const [type,x] of [['chaser',430],['shooter',250],['charger',300],['shield',450],['splitter',500],['turret',200]])game.spawnMob(type,game.room,{x,y:360});game.boss.grace=0;game.boss.cd=.2;game.hazard(400,300,60,1,'missile',{});game.room.fields.push({x:300,y:300,r:90,life:2,max:2,kind:'pull'});game.room.shots.push({x:300,y:300,vx:50,vy:0,life:1,r:6,damage:2,pierce:1,visited:[],kind:'shard'},{x:320,y:300,vx:50,vy:0,life:1,r:6,damage:2,pierce:1,visited:[],kind:'echo'});`);
     h.run('draw()');
-    assert.equal(h.run('JSON.stringify([game.player,game.boss,game.room,game.time,game.score])'), before);
+    for (let i = 0; i < 180; i++) {
+      h.run(`game.step(1/60,{mx:${i % 40 < 20 ? 1 : -1},my:0,attack:true,jump:${i % 100 === 50},aim:{x:game.player.x+100,y:game.player.y}})`);
+      const before = h.run(state);
+      h.run('draw()');
+      assert.equal(h.run(state), before);
+    }
+    assert.ok(h.run('game.score') > 0, 'the fight killed at least one minion');
   }
-  assert.ok(h.run('game.room.mobs.filter(e=>e.hp>0).length') < 6, 'the fight killed at least one minion');
 });
 test('a paused fight holds still', () => {
   const h = start();
