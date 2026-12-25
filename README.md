@@ -134,7 +134,13 @@ Main menu → Multiplayer. The host plays the Boss and shares a 5-character room
 
 The Hunter sends input and the host sends snapshots, both at up to 30Hz. A snapshot updates the existing arena object: replacing it reads as a room change and drops held keys and fingers, which stopped phone Hunters from moving in Build48. Connections still use the free PeerJS service. Some networks block direct links; joining then stops after 15 seconds with a message. An online match does not pause. If the host's browser goes to the background, the match waits.
 
+The Hunter's device shows its own movement and jump at once, then repeats its recent steps on top of each host snapshot (`moveOnlineHunter`, shared by both sides). Small differences blend; large ones snap. Hits, health and stomps are still decided only by the host. Snapshots also carry the sounds of the match, and the online status bar has a sound button because an online match has no pause menu. Packets are protocol version 3, so both players need the same build.
+
 This replaces the Debug network test described below.
+
+## Boss shockwave
+
+E on a keyboard, SLAM on touch, for the player-controlled Boss only (online and Boss Practice). The Boss stands still for a 0.55 s warning, then a ring runs out to 190 px. It hits once. A jump clears it, distance avoids it, and a stomp that staggers the Boss during the warning cancels it. Cooldown 4.5 s. Numbers are in `VoidBossSkills.SLAM`.
 
 ## Two-device network test (0.4.0 / Build48)
 

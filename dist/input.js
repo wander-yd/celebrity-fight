@@ -5,6 +5,7 @@ const playerController = {
   read() { return VoidInput.command((inputMode === 'touch' ? touchController : keyboardController).read()); },
   clear() { keyboardController.clear(); touchController.clear(); },
   jump() { if (networkTest.isClient) return networkTest.requestJump(); return game.applyInputActions(VoidInput.command({ ...this.read(), jumpPressed: true })); },
+  slam() { return !networkTest.isClient && game.practiceBossSlam(); },
   afterStep(command, previousSwing) {
     const started = game.room.melee.some(swing => swing.origin === game.player && swing !== previousSwing);
     if (command.attackPressed && started) touchController.acceptAttack();
@@ -25,6 +26,7 @@ function syncTouchControls() {
   document.getElementById('move-stick').hidden = !touch || !['play', 'tutorial', 'reward', 'bossPractice'].includes(game.mode);
   document.getElementById('jump').hidden = !touch || !['play', 'tutorial', 'bossPractice'].includes(game.mode);
   document.getElementById('attack').hidden = !touch || !['play', 'tutorial', 'bossPractice'].includes(game.mode);
+  document.getElementById('slam').hidden = !touch || game.mode !== 'bossPractice' || networkTest.isClient;
   updateControlHints();
 }
 function screenCoords(e) {

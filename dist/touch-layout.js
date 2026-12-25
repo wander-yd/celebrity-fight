@@ -81,6 +81,23 @@ const VoidTouchLayout = (() => {
     }
     return { jump, attack };
   }
+  // The Boss has a third button. It is not saved: it takes the lowest free spot
+  // beside the two placed buttons, shrinking only when nothing else fits.
+  function third(placed, width, height, safe = { left: 0, top: 0, width, height }) {
+    for (let size = 72; size > 8; size *= .85) {
+      const r = size / 2;
+      let best = null;
+      for (const near of [placed.attack, placed.jump]) for (let i = 0; i < 64; i++) {
+        const a = i * Math.PI / 32, gap = (near.size + size) / 2 + 10.01,
+          x = near.x + Math.cos(a) * gap, y = near.y + Math.sin(a) * gap;
+        if (x < safe.left + safe.width / 2 + 8 + r || x > safe.left + safe.width - r - 12 || y < safe.top + r + 72 || y > safe.top + safe.height - r - 36) continue;
+        if ([placed.attack, placed.jump].some(p => Math.hypot(x - p.x, y - p.y) < (p.size + size) / 2 + 10)) continue;
+        if (!best || y > best.y) best = { x, y, size };
+      }
+      if (best) return best;
+    }
+    return { ...placed.jump, size: 8 };
+  }
   function create(storage) {
     let value;
     try {
@@ -121,6 +138,7 @@ const VoidTouchLayout = (() => {
     normalize,
     position,
     layout,
+    third,
     create
   };
 })();
@@ -145,7 +163,8 @@ function applyTouchLayout() {
     safe = controlSafeBounds();
   const profile = touchLayout.get()[width > height ? 'landscape' : 'portrait'];
   const placed = VoidTouchLayout.layout(profile, width, height, safe);
-  for (const id of ['jump', 'attack']) {
+  placed.slam = VoidTouchLayout.third(placed, width, height, safe);
+  for (const id of ['jump', 'attack', 'slam']) {
     const button = document.getElementById(id), p = placed[id];
     button.style.left = p.x + 'px';
     button.style.top = p.y + 'px';

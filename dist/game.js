@@ -15,6 +15,7 @@ const networkTest = VoidNetwork.create({
   onStatus: showNetworkStatus,
   onConnected() {
     game.startDuel();
+    updateSoundButton('network-sound');
     release();
     syncOverlay();
     hud();
@@ -27,6 +28,16 @@ const networkTest = VoidNetwork.create({
   }
 });
 document.getElementById('network-leave').onclick = () => networkTest.leave();
+document.getElementById('network-sound').onclick = () => {
+  sound = !sound;
+  updateSoundButton('network-sound');
+  tone(500);
+  canvas.focus();
+};
+document.getElementById('slam').onpointerdown = e => {
+  e.preventDefault();
+  playerController.slam();
+};
 function loop(t) {
   syncCameraRoom();
   keyboardController.refreshAim();
@@ -59,12 +70,15 @@ function loop(t) {
   hud();
   touchController.drawAim();
   draw();
-  for (const e of game.events.splice(0)) {
+  const events = game.events.splice(0);
+  networkTest.relay(events);
+  for (const e of events) {
     if (e === 'swing') tone(160, .065, 'triangle', .018);
     if (e === 'hurt') tone(90, .2, 'sawtooth');
     if (e === 'jump') tone(400, .12, 'sine');
     if (e === 'bossdead') tone(600, .45);
     if (e === 'phase') tone(310, .2);
+    if (e === 'slam') tone(70, .3, 'square');
   }
   requestAnimationFrame(loop);
 }

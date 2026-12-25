@@ -2,6 +2,31 @@
 
 // Boss attack patterns. Arena owns cooldowns, movement, hit resolution and damage.
 const VoidBossSkills = Object.freeze({
+  SLAM: Object.freeze({ windup: .55, cooldown: 4.5, reach: 190, speed: 300, thickness: 8 }),
+  // Player-controlled Boss only; no campaign Boss uses it.
+  tickSlam(arena, dt, distance) {
+    const slam = arena.bossSlam, boss = arena.boss, hunter = arena.player, rules = this.SLAM;
+    if (!slam) return;
+    if (slam.phase === 'windup') {
+      if (boss.dead || boss.stun > 0) {
+        arena.bossSlam = null;
+        if (!boss.dead) arena.label(boss.x, boss.y - boss.r - 48, 'INTERRUPTED');
+        return;
+      }
+      slam.t -= dt;
+      if (slam.t > 0) return;
+      slam.phase = 'wave';
+      slam.r = boss.r;
+      arena.events.push('slam');
+      return;
+    }
+    slam.r += rules.speed * dt;
+    if (!slam.hit && hunter.hp > 0 && hunter.jump <= 0 && Math.abs(distance(slam, hunter) - slam.r) < hunter.r + rules.thickness) {
+      slam.hit = true;
+      arena.hurt();
+    }
+    if (slam.r >= rules.reach) arena.bossSlam = null;
+  },
   // These two chapter-three moves are also exposed separately in Debug's
   // Boss Practice. `fire` composes them in the same order for normal AI play.
   practiceVolley(arena, boss) {

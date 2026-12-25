@@ -3,7 +3,7 @@
 // Online one-on-one transport. The Boss host runs Arena; the Hunter sends
 // commands and receives authoritative snapshots over a PeerJS data channel.
 const VoidNetwork = (() => {
-  const VERSION = 2;
+  const VERSION = 3;
   function copy(value) { return JSON.parse(JSON.stringify(value)); }
   function snapshot(game) {
     const room = copy({ ...game.room, melee: [], swings: [] });
@@ -14,7 +14,7 @@ const VoidNetwork = (() => {
       v: VERSION, mode: game.mode, chapter: game.chapter, score: game.score,
       time: game.time, player: copy(game.player), boss: copy(game.boss), arena: room,
       waveTotal: game.waveTotal, spawned: game.spawned, spawnTimer: game.spawnTimer,
-      duel: copy(game.duel), practiceCooldowns: copy(game.practiceCooldowns), practiceHunterRespawn: game.practiceHunterRespawn,
+      duel: copy(game.duel), bossSlam: copy(game.bossSlam), practiceCooldowns: copy(game.practiceCooldowns), practiceHunterRespawn: game.practiceHunterRespawn,
       practiceHunterAttackQueued: game.practiceHunterAttackQueued,
       practiceResetTimer: game.practiceResetTimer, message: game.message, messageTime: game.messageTime, uid: game.uid
     };
@@ -31,7 +31,6 @@ const VoidNetwork = (() => {
       if (value.originKey) value.origin = actors[value.originKey] || game.player;
       delete value.originKey;
     }
-    game.events = [];
     game.landingContacts = new Map();
     return true;
   }
@@ -51,7 +50,11 @@ const VoidNetwork = (() => {
       latestInput = null, attackWaiting = false, jumpWaiting = false,
       pendingAttack = false, pendingJump = false, attackWasHeld = false,
       lastPacketAt = 0, lastInputSentAt = 0, snapshotElapsed = 0,
-      inputSeq = 0, snapshotSeq = 0, receivedInputSeq = -1, receivedSeq = -1;
+      inputSeq = 0, snapshotSeq = 0, receivedInputSeq = -1, receivedSeq = -1,
+      // Host: how many steps have used the newest input, and sounds to pass on.
+      usedInputSeq = -1, inputAge = 0, outgoingEvents = [],
+      // Hunter: recent steps, so its own movement can be replayed on host state.
+      stepCount = 0, history = [], sentSteps = new Map(), lastSent = null, bossTarget = null, sinceSnapshot = 0;
     const status = text => onStatus({ text, code, role, active: !!role, connected });
     function send(value) {
       if (!connection || !connection.open) return false;
@@ -64,7 +67,9 @@ const VoidNetwork = (() => {
       peer = null; connection = null; role = null; code = ''; connected = false; quiet = false;
       latestInput = null; attackWaiting = jumpWaiting = pendingAttack = pendingJump = attackWasHeld = false;
       lastInputSentAt = snapshotElapsed = inputSeq = snapshotSeq = 0;
-      receivedInputSeq = receivedSeq = -1;
+      receivedInputSeq = receivedSeq = usedInputSeq = -1;
+      inputAge = stepCount = sinceSnapshot = 0;
+      outgoingEvents = []; history = []; sentSteps = new Map(); lastSent = null; bossTarget = null;
       try { oldPeer?.destroy(); } catch (_) {}
     }
     function shutdown(message = '') {
@@ -84,9 +89,45 @@ const VoidNetwork = (() => {
     }
     function receiveSnapshot(packet) {
       if (packet.t !== 'snapshot' || !Number.isFinite(packet.seq) || packet.seq <= receivedSeq) return;
+      const shown = { player: { x: game.player.x, y: game.player.y }, boss: game.boss && { x: game.boss.x, y: game.boss.y } };
       if (!applySnapshot(game, packet.state)) return;
       receivedSeq = packet.seq;
       lastPacketAt = performance.now();
+      sinceSnapshot = 0;
+      if (Array.isArray(packet.events)) game.events.push(...packet.events.filter(e => typeof e === 'string'));
+      if (predicting()) replay(packet);
+      // Blend small corrections; jump straight to large ones such as a new match.
+      settle(game.player, shown.player, .3);
+      bossTarget = { x: game.boss.x, y: game.boss.y };
+      if (shown.boss) settle(game.boss, shown.boss, 0);
+    }
+    const predicting = () => !!game.duel && game.duel.countdown <= 0 && !game.duel.winner && game.player.hp > 0;
+    function settle(actor, from, share) {
+      if (Math.hypot(actor.x - from.x, actor.y - from.y) > 80) return;
+      actor.x = from.x + (actor.x - from.x) * share;
+      actor.y = from.y + (actor.y - from.y) * share;
+    }
+    // The host state is already old. Repeat the steps it has not used yet.
+    function replay(packet) {
+      const sent = sentSteps.get(packet.ack);
+      if (sent === undefined) return;
+      const from = sent + (Number.isInteger(packet.age) ? packet.age : 0), sounds = game.events.length;
+      history = history.filter(entry => entry.step >= from);
+      for (const seq of sentSteps.keys()) if (seq < packet.ack) sentSteps.delete(seq);
+      for (const entry of history) game.moveOnlineHunter(entry.dt, entry.input);
+      game.events.length = sounds;
+    }
+    function predict(dt) {
+      if (!predicting()) { history = []; return; }
+      const input = { mx: lastSent.moveX, my: lastSent.moveY, aimAngle: lastSent.aimAngle, jumpPressed: lastSent.jumpPressed };
+      lastSent = { ...lastSent, jumpPressed: false };
+      history.push({ step: stepCount, dt, input });
+      if (history.length > 120) history.shift();
+      game.moveOnlineHunter(dt, input);
+      // Between snapshots, keep the rest of the arena moving for a moment.
+      if (++sinceSnapshot > 6) return;
+      if (bossTarget) settle(game.boss, { x: bossTarget.x, y: bossTarget.y }, .6);
+      for (const b of game.room.bullets) { b.x += b.vx * dt; b.y += b.vy * dt; }
     }
     function attach(conn, owner) {
       conn.on('open', () => {
@@ -167,11 +208,20 @@ const VoidNetwork = (() => {
         quiet = silent;
         status(quiet ? 'Waiting for the other player…' : '');
       }
-      if (role !== 'boss') return;
+      if (role !== 'boss') {
+        if (lastSent) predict(dt);
+        stepCount++;
+        return;
+      }
       snapshotElapsed += dt;
       if (snapshotElapsed + 1e-9 < 1 / 30) return;
       snapshotElapsed = 0;
-      send({ t: 'snapshot', v: VERSION, seq: ++snapshotSeq, state: snapshot(game) });
+      send({ t: 'snapshot', v: VERSION, seq: ++snapshotSeq, ack: usedInputSeq, age: inputAge, events: outgoingEvents, state: snapshot(game) });
+      outgoingEvents = [];
+    }
+    // Sounds the Hunter should hear too. Its own jump already played there.
+    function relay(events) {
+      if (connected && role === 'boss') outgoingEvents.push(...events.filter(e => e !== 'jump'));
     }
     function requestJump() {
       if (!connected || role !== 'hunter') return false;
@@ -188,16 +238,21 @@ const VoidNetwork = (() => {
       const aimAngle = command.aimAngle ?? Math.atan2(command.aim.y - game.player.y, command.aim.x - game.player.x);
       const input = { moveX: command.moveX, moveY: command.moveY, aimAngle,
         attackHeld: command.attackHeld, attackPressed: pendingAttack, jumpPressed: pendingJump };
-      if (send({ t: 'input', v: VERSION, seq: ++inputSeq, input })) pendingAttack = pendingJump = false;
+      if (!send({ t: 'input', v: VERSION, seq: ++inputSeq, input })) return;
+      sentSteps.set(inputSeq, stepCount);
+      lastSent = input;
+      pendingAttack = pendingJump = false;
     }
     function hunterInput() {
       if (!connected || role !== 'boss') return null;
       const attackPressed = attackWaiting, jumpPressed = jumpWaiting;
       attackWaiting = jumpWaiting = false;
+      if (usedInputSeq === receivedInputSeq) inputAge++;
+      else { usedInputSeq = receivedInputSeq; inputAge = 1; }
       if (!latestInput || performance.now() - lastPacketAt > 350) return { mx: 0, my: 0, attack: false, attackPressed, jumpPressed };
       return { mx: latestInput.moveX, my: latestInput.moveY, aimAngle: latestInput.aimAngle, attack: latestInput.attackHeld, attackPressed, jumpPressed };
     }
-    return Object.freeze({ host, join, tick, requestJump, sendHunterInput, hunterInput, leave: () => shutdown(''),
+    return Object.freeze({ host, join, tick, relay, requestJump, sendHunterInput, hunterInput, leave: () => shutdown(''),
       get role() { return role; }, get connected() { return connected; }, get isClient() { return role === 'hunter'; }, get isActive() { return !!role; } });
   }
   return Object.freeze({ create, snapshot, applySnapshot, roomCode, normalizeCode });
