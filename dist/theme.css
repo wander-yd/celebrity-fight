@@ -369,3 +369,50 @@ body .overlay {
 #game-stage:has(#button-editor:not([hidden])) :is(.arena-toolbar,.boss-panel,.arena-message,.boss-intro) { visibility:hidden; }
 .touch.picked { outline:4px solid var(--gold); outline-offset:4px; }
 @media (max-height:500px) and (orientation:landscape) { .button-editor-panel { left:max(12px,env(safe-area-inset-left)); transform:none; width:44%; } }
+
+/* Debug & Codex: the same poster colours, and text large enough to read. */
+.debug-window { border:3px solid var(--gold); border-radius:12px; background:var(--ink); color:var(--paper); }
+.debug-window::backdrop { background:#080d1ad9; backdrop-filter:none; }
+.debug-window .debug-header { padding:14px 20px; background:var(--red); align-items:center; }
+.debug-header h2 { margin:0; font:400 28px/1.2 var(--slab); letter-spacing:0; }
+.debug-window button { min-height:44px; border:2px solid var(--line); border-radius:8px; background:var(--navy); color:var(--paper); font:700 16px/1.2 var(--text); }
+.debug-window button:hover { border-color:var(--gold); background:#2a4274; }
+.debug-window :is(button,input):focus-visible { outline:3px solid var(--gold); }
+.debug-window .debug-header #debug-close { border-color:var(--paper); background:var(--red-deep); }
+.codex-nav { padding:12px 20px; background:var(--ink); border-bottom:2px solid var(--line); }
+.debug-window .codex-nav button[aria-pressed=true],
+.debug-window .debug-switch[aria-pressed=true],
+.debug-window .control-profiles [aria-pressed=true] { border-color:var(--gold); background:var(--gold); color:var(--ink); }
+.codex-content { padding:20px; }
+.codex-card, .debug-toggle { border:2px solid var(--line); background:#182747; }
+.codex-current { border-color:var(--gold); }
+.debug-launch { margin-bottom:16px; }
+.debug-launch h3 { margin-top:0; }
+.codex-card h3, .debug-toggle h3 { margin-bottom:10px; font:400 20px/1.25 var(--slab); }
+.debug-toggle h3 { margin:0; }
+.codex-cardhead h3 { margin:2px 0 0; }
+.codex-card :is(p,li), .codex-counter, .codex-basics, .codex-equipped span, .control-editor p, .control-fields label { color:var(--paper-dim); font-size:16px; line-height:1.5; }
+.codex-card p { margin:0 0 12px; }
+.update-history .update-verification { margin:12px 0 0; font-size:14px; }
+.codex-counter strong, .codex-equipped strong { color:var(--paper); font-size:16px; }
+.codex-eyebrow, .codex-counter > b, .codex-basics b { color:var(--gold); font:700 14px/1.4 var(--text); letter-spacing:0; }
+.codex-facts dt { color:var(--paper-dim); font:600 14px/1.2 var(--text); letter-spacing:0; text-transform:none; }
+.codex-facts dd { color:var(--paper); font-size:17px; }
+.codex-facts > div, .codex-equipped li, .codex-basics, .codex-art { background:#0c1630; }
+.codex-itemart { border-color:var(--line); background:var(--navy); color:var(--gold); }
+.codex-counter { border-top-color:var(--line); }
+.debug-levels { display:grid; grid-template-columns:repeat(auto-fit,minmax(150px,1fr)); gap:10px; }
+.debug-lock :is(label,p) { color:var(--paper-dim); font-size:16px; }
+.debug-lock #debug-error { color:#ff9c94; }
+.debug-window .debug-passwordrow input, #controls-export { border:2px solid var(--line); background:#0c1630; color:var(--paper); }
+.debug-window .debug-passwordrow button { border-color:var(--red); background:var(--red); color:#fff; }
+.control-fields output { color:var(--gold); }
+.control-fields input { accent-color:var(--gold); }
+.controls-preview { border-color:var(--line); background:#0c1630; }
+.controls-preview > span { color:var(--paper-dim); font-size:14px; }
+.debug-window .controls-preview .control-jump { min-height:0; padding:0; border:2px solid var(--gold); border-radius:50%; background:#24407a; color:var(--paper); }
+@media (max-width:650px) {
+  .debug-window .codex-nav { display:grid; grid-template-columns:repeat(3,1fr); padding:10px 12px; gap:8px; }
+  .debug-window .codex-nav button { padding:8px 4px; }
+  .codex-content { padding:14px 12px 24px; }
+}

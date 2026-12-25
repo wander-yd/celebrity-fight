@@ -172,9 +172,10 @@ test('password rejects mistakes, does not trigger gameplay hotkeys, stays unlock
   assert.equal(h.run('keys.e'), undefined);
   h.unlock('wrong');
   assert.equal(h.el('debug-error').textContent, 'Incorrect password. Try again.');
-  assert.ok(!h.el('debug-body').innerHTML.includes('debug-boss-0'));
+  assert.ok(!h.el('debug-body').innerHTML.includes('debug-infinite'));
   h.unlock('voiddebug');
-  assert.ok(h.el('debug-body').innerHTML.includes('debug-boss-0'));
+  assert.ok(h.el('debug-body').innerHTML.includes('debug-infinite'));
+  assert.equal(h.el('debug-tab-debug'), null, 'test actions live on the Player, Enemies and Bosses pages');
   h.click('debug-close');
   h.click('debug-open');
   assert.ok(!h.el('debug-body').innerHTML.includes('debug-unlock-form'));
@@ -187,7 +188,6 @@ test('UI can start every wave and Boss, retain loadout and toggle the visible in
   h.click('debug-open');
   h.unlock('voiddebug');
   for (const removed of ['Ignore damage.', 'Open arena.', 'Conveyors push', 'Missile warnings', 'CHAPTER', ' chapters</span>']) assert.ok(!h.el('debug-body').innerHTML.includes(removed), removed);
-  assert.ok(h.el('debug-body').innerHTML.includes('LEVEL 01'));
   assert.match(h.el('debug-body').innerHTML, /id="debug-infinite"[^>]*>OFF<\/button>/);
   h.click('debug-infinite');
   assert.match(h.el('debug-body').innerHTML, /id="debug-infinite"[^>]*>ON<\/button>/);
@@ -197,6 +197,7 @@ test('UI can start every wave and Boss, retain loadout and toggle the visible in
   for (let i = 0; i < 3; i++) for (const target of ['wave', 'boss']) {
     if (!h.run('debugPanel.isOpen()')) h.click('debug-open');
     h.run("game.items=['clone'];game.player.hp=1;");
+    h.click('debug-tab-' + (target === 'wave' ? 'enemies' : 'bosses'));
     h.click('debug-' + target + '-' + i);
     assert.equal(h.run('game.chapter'), i + 1);
     assert.equal(h.run('!!game.boss'), target === 'boss');
@@ -207,6 +208,7 @@ test('UI can start every wave and Boss, retain loadout and toggle the visible in
     assert.equal(h.el('debug-window').open, false);
   }
   h.click('debug-open');
+  h.click('debug-tab-player');
   h.click('debug-infinite');
   assert.equal(h.el('debug-status').hidden, true);
   h.click('debug-close');
@@ -215,6 +217,7 @@ test('Debug launches Boss Practice, closes into that mode, and shows Boss-specif
   const h = harness();
   h.click('debug-open');
   h.unlock('voiddebug');
+  h.click('debug-tab-bosses');
   assert.ok(h.el('debug-body').innerHTML.includes('Boss Practice'));
   h.click('debug-practice-boss');
   assert.equal(h.run('game.mode'), 'bossPractice');
@@ -241,7 +244,7 @@ test('guide shows all enemies, live stats, all six items, every supported synerg
   h.click('debug-open');
   h.unlock('voiddebug');
   const initial = h.run('JSON.stringify({time:game.time,player:game.player,chapter:game.chapter,room:game.room,score:game.score,items:game.items,mode:game.mode})');
-  for (const tab of ['debug', 'player', 'enemies', 'items', 'bosses']) {
+  for (const tab of ['player', 'enemies', 'items', 'bosses']) {
     h.click('debug-tab-' + tab);
     const page = h.el('debug-body').innerHTML;
     assert.ok(!page.includes('codex-intro'), tab);
@@ -302,7 +305,7 @@ test('Player tab shows the character, base abilities and live read-only status w
   const snapshot = h.run('JSON.stringify({time:game.time,chapter:game.chapter,player:game.player,room:game.room,items:game.items})');
   h.click('debug-open');
   h.unlock('voiddebug');
-  h.click('debug-tab-player');
+  assert.equal(h.el('debug-tab-player').getAttribute('aria-pressed'), 'true', 'opens on the Player page');
   const html = h.el('debug-body').innerHTML;
   for (const removed of ['Airborne immunity is separate', 'Hold left click to swing toward', 'WASD or touch-drag to move.', 'Jump over contact damage', 'Land close to enemies', 'Bosses can only be staggered']) assert.ok(!html.includes(removed), removed);
   for (const value of ['Donald Trump', 'Dollar Stack', 'CURRENT STATUS', '3 / 6', '220 px/s', '94 px', '120°', '0.42s', '0.2s', '0.58s', '1.5s', '65 px', '0.3s', '0.45s', '0.75s', 'No items equipped']) assert.ok(html.includes(value), 'Player info missing ' + value);
@@ -428,7 +431,7 @@ test('Updates shows the loaded release and ordered rollback milestones without c
   assert.equal(h.el('debug-tab-updates').getAttribute('aria-pressed'), 'true');
   h.run("assert.equal(VoidReleases.entries[0].version,VoidReleases.currentVersion);for(let i=1;i<VoidReleases.entries.length;i++){const entry=VoidReleases.entries[i];assert.ok(entry.version<VoidReleases.entries[i-1].version);assert.match(entry.commitSha,/^[a-f0-9]{40}$/);if(entry.version<49)/* 49 onward publishes from GitHub, without a Sites version ID */assert.ok(entry.savedVersionId.startsWith(VoidReleases.projectId+'~appgver_'));}");
   assert.equal(h.run('JSON.stringify({mode:game.mode,time:game.time,player:game.player,room:game.room,items:game.items})'), snapshot);
-  h.click('debug-tab-debug');
+  h.click('debug-tab-enemies');
   assert.ok(h.el('debug-wave-0'));
   h.click('debug-close');
   assert.equal(h.run('game.mode'), 'play');

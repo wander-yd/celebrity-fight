@@ -17,6 +17,7 @@ const VoidReleases = Object.freeze({
         "Playing the Boss with a keyboard shows all three skills at the bottom of the screen with their keys and the seconds left.",
         "Touch buttons show the seconds left, fill up as the skill returns, and flash when it is ready. JUMP does the same for the Hunter.",
         "With sound on, a short chime plays when the two slower Boss skills are ready.",
+        "Debug & Codex has no separate Debug page any more: infinite hearts are on Player, waves on Enemies, and Boss fights and Boss Practice on Bosses. The window uses the game's own colours and larger text.",
         "Cooldown lengths and combat rules are unchanged."
       ],
       "verification": "Automated regressions and an emulated browser passed. Real phones still need a check."
