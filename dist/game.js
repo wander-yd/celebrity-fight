@@ -89,8 +89,8 @@ const debugPanel = createDebugCodex({
   },
   syncOverlay,
   hud,
-  drawEnemy: (e, c) => drawMob(e, c, 3),
-  drawPerson: (kind, c) => person(70, 86, kind, 1.25, c)
+  drawEnemy: (e, c) => VoidArt.supported ? VoidArt.card(c, 140, 120, e.type) : drawMob(e, c, 3),
+  drawPerson: (kind, c) => VoidArt.supported ? VoidArt.card(c, 140, 120, kind) : person(70, 86, kind, 1.25, c)
 });
 bindInput();
 syncOverlay();

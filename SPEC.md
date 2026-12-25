@@ -270,8 +270,8 @@ Unchanged: combat numbers, campaign behavior, Debug Boss Practice, host authorit
 
 Acceptance: full regression and historical parity; two linked browsers complete host, join, fight, result, rematch and leave. A session on two real devices remains a human test.
 
-## Online feel and Boss shockwave slice — not yet published, no build number
+## Online feel and Boss shockwave slice — 0.5.1 / Build50
 
 Predict the online Hunter's movement and jump on their own device and correct them from host snapshots. Send match sounds to the Hunter and give both players a sound button. Add one close-range Boss skill that the Hunter answers with a jump.
 
-Unchanged: host authority over every hit, campaign Bosses, existing combat numbers. Out of scope: predicted attacks, lag compensation for hits, second Hunter, balance tuning. Set the build number, release entry and `?v=` queries when publishing.
+Unchanged: host authority over every hit, campaign Bosses, existing combat numbers. Out of scope: predicted attacks, lag compensation for hits, second Hunter, balance tuning.

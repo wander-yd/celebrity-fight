@@ -1,0 +1,551 @@
+'use strict';
+
+// Pixel artwork: places VoidSprites and VoidStages on one shared pixel grid and adds
+// presentation-only motion. Reads combat state, never changes it.
+const VoidArt = (() => {
+  const TAU = Math.PI * 2, {
+    INK, CREAM, IMP, heroArt, bossArts, impArt, fallenArt, plateSide, plateFront, poopArt, orbArt, coinArt, kitArt, missileArt
+  } = VoidSprites;
+  const calm = !!window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+  const supported = typeof document.createElement === 'function';
+
+  // --- Pixel grid -----------------------------------------------------------
+  // One art pixel covers a whole number of screen pixels, so every pixel is the
+  // same size on any screen. `cell` is that size in world units (about 1.8).
+  let cell = 1.8, layer = null, g = null, left = 0, top = 0;
+  const cache = new Map(), scenery = new Map();
+  function surface(width, height) {
+    const c = document.createElement('canvas');
+    c.width = Math.max(1, Math.ceil(width));
+    c.height = Math.max(1, Math.ceil(height));
+    return c;
+  }
+  function measure() {
+    const density = camera.scale * viewDpr, next = Math.max(1, Math.round(density * 1.8)) / density;
+    if (next === cell) return;
+    cell = next;
+    scenery.clear();
+  }
+  const X = x => Math.round(x / cell) - left, Y = y => Math.round(y / cell) - top;
+  const box = (c, x, y, w = 1, h = 1) => {
+    g.fillStyle = c;
+    g.fillRect(x, y, w, h);
+  };
+  function oval(c, x, y, a, b) {
+    g.fillStyle = c;
+    for (let j = -b; j <= b; j++) {
+      const w = Math.round(a * Math.sqrt(1 - (j / (b + .5)) ** 2));
+      g.fillRect(x - w, y + j, w * 2, 1);
+    }
+  }
+  function ring(c, x, y, radius, thick = 1, dash = 0, from = 0, to = TAU) {
+    const steps = Math.max(8, Math.ceil(radius * (to - from)));
+    g.fillStyle = c;
+    for (let i = 0; i < steps; i++) {
+      if (dash && Math.floor(i / dash) % 2) continue;
+      const a = from + i / steps * (to - from);
+      g.fillRect(Math.round(x + Math.cos(a) * radius), Math.round(y + Math.sin(a) * radius), thick, thick);
+    }
+  }
+
+  // --- Sprites --------------------------------------------------------------
+  // `art` places pixels around the feet at 0,0. A one-pixel ink outline is added.
+  const SIZE = 96, CX = 48, CY = 72;
+  function bake(art, flash) {
+    const grid = new Array(SIZE * SIZE);
+    const r = (c, x, y, w = 1, h = 1) => {
+      for (let j = y; j < y + h; j++) for (let i = x; i < x + w; i++) grid[(j + CY) * SIZE + i + CX] = c;
+    };
+    const e = (c, x, y, a, b) => {
+      for (let j = -b; j <= b; j++) for (let i = -a; i <= a; i++) if (i * i / (a + .35) ** 2 + j * j / (b + .35) ** 2 <= 1) r(c, x + i, y + j);
+    };
+    art(r, e);
+    const image = surface(SIZE, SIZE), paint = image.getContext('2d');
+    for (let j = 1; j < SIZE - 1; j++) for (let i = 1; i < SIZE - 1; i++) {
+      const at = j * SIZE + i, edge = !grid[at] && (grid[at - 1] || grid[at + 1] || grid[at - SIZE] || grid[at + SIZE]);
+      if (!grid[at] && !edge) continue;
+      paint.fillStyle = edge ? INK : flash && grid[at] !== INK ? CREAM : grid[at];
+      paint.fillRect(i, j, 1, 1);
+    }
+    return image;
+  }
+  function stamp(key, art, x, y, flip = false, flash = false, sx = 1, sy = 1) {
+    const id = key + (flash ? '*' : '');
+    if (!cache.has(id)) cache.set(id, bake(art, flash));
+    g.save();
+    g.translate(x, y);
+    if (flip || sx !== 1 || sy !== 1) g.scale(flip ? -sx : sx, sy);
+    g.drawImage(cache.get(id), -CX, -CY);
+    g.restore();
+  }
+  const shadow = (x, y, w) => oval('#0b0d2290', x, y, w, 3);
+
+  // The bundle follows the aim, so it is re-plotted for each angle instead of being
+  // rotated as an image: pixels stay square and the outline stays one pixel wide.
+  const BUNDLE_W = 22, BUNDLE_H = 11;
+  function bundleColor(u, v) {
+    if (u >= 9 && u <= 12) return u === 12 ? '#cdb97e' : '#f2e6b8';
+    if ((v === 1 || v === BUNDLE_H - 2) && u > 0 && u < BUNDLE_W - 1 || (u === 1 || u === BUNDLE_W - 2) && v > 0 && v < BUNDLE_H - 1) return '#4c7a4c';
+    if ((u - 16.5) ** 2 + (v - 5) ** 2 <= 5.5) return '#8db76d';
+    if (['4,3', '5,3', '6,3', '4,4', '4,5', '5,5', '6,5', '6,6', '4,7', '5,7', '6,7'].includes(u + ',' + v)) return '#2f5c3c';
+    return v === 0 ? '#dcefb4' : '#c7e09b';
+  }
+  function bundle(x, y, angle) {
+    const turns = 32, step = (Math.round(angle / TAU * turns) + turns) % turns, a = step / turns * TAU, c = Math.cos(a), s = Math.sin(a);
+    stamp('bundle' + step, r => {
+      for (const [drop, side] of [[3, '#56804b'], [2, '#7fa862'], [1, '#7fa862'], [0, null]]) for (let j = -26; j <= 26; j++) for (let i = -26; i <= 26; i++) {
+        const u = Math.floor(i * c + j * s + .5), v = Math.floor(-i * s + j * c + BUNDLE_H / 2);
+        // Upside-down when aiming left; mirror so the dollar sign stays readable.
+        if (u >= 0 && u < BUNDLE_W && v >= 0 && v < BUNDLE_H) r(side || (c < -.01 ? bundleColor(BUNDLE_W - 1 - u, BUNDLE_H - 1 - v) : bundleColor(u, v)), i, j + drop);
+      }
+    }, x, y);
+  }
+
+  // --- Presentation motion --------------------------------------------------
+  let room = null, clock = 0, actors = new Map(), bits = [], trauma = 0, blasts = new Set(), casts = [0, 0], slammed = false;
+  function reset(game) {
+    room = game.room;
+    clock = game.time;
+    actors = new Map();
+    bits = [];
+    trauma = 0;
+    blasts = new Set();
+    casts = [0, 0];
+  }
+  function addBit(kind, x, y, z, vx, vy, vz, life, size, spin = 0) {
+    if (bits.length < 90) bits.push({ kind, x, y, z, vx, vy, vz, age: 0, life, size, spin });
+  }
+  function impact(x, y, z, big) {
+    addBit('star', x, y, z, 0, 0, 0, .15, big ? 25 : 18);
+    const count = big ? 7 : 5;
+    for (let i = 0; i < count; i++) {
+      const a = i / count * TAU + x;
+      addBit('bill', x, y, z, Math.cos(a) * 85, Math.sin(a) * 60, 95 + i % 3 * 26, .7, 1, a);
+    }
+    trauma = Math.min(1, Math.max(trauma, big ? .75 : .5));
+  }
+  function dust(x, y, count, speed) {
+    for (let i = 0; i < count; i++) {
+      const a = i / count * TAU + x;
+      addBit('dust', x + Math.cos(a) * 6, y + Math.sin(a) * 3, 1, Math.cos(a) * speed, Math.sin(a) * speed * .7, 12, .36, 5.5);
+    }
+  }
+  function blast(x, y, radius) {
+    for (let i = 0; i < 14; i++) {
+      const a = i / 14 * TAU + x, far = radius * (i % 2 ? .75 : .35);
+      addBit('fire', x + Math.cos(a) * far * .5, y + Math.sin(a) * far * .5, 4, Math.cos(a) * far * 1.4, Math.sin(a) * far * 1.4, 120 + i % 3 * 40, .45 + i % 3 * .1, i % 2 ? 6 : 9);
+    }
+    trauma = Math.max(trauma, .5);
+  }
+  function track(key, actor, dt) {
+    let m = actors.get(key);
+    if (!m) actors.set(key, m = { x: actor.x, y: actor.y, stride: 0, go: 0, flash: 0, hp: actor.hp, side: 1, squash: 0, cd: actor.cd, thrown: 0, raised: 0 });
+    const moved = Math.hypot(actor.x - m.x, actor.y - m.y), jumped = moved > 60;
+    if (dt > 0) {
+      const moving = !jumped && moved / dt > 14 ? 1 : 0;
+      m.go += (moving - m.go) * Math.min(1, dt * 14);
+      if (!jumped) m.stride += moved;
+      m.squash = Math.max(0, m.squash - dt / .16);
+      m.thrown = Math.max(0, m.thrown - dt);
+      m.raised = Math.max(0, m.raised - dt);
+    }
+    // A wide dead zone stops figures flickering when aiming straight up or down.
+    const c = Math.cos(actor.face || 0);
+    if (Math.abs(c) > .18) m.side = c < 0 ? -1 : 1;
+    m.x = actor.x;
+    m.y = actor.y;
+    m.seen = true;
+    return m;
+  }
+  function update(game) {
+    if (room !== game.room || game.time < clock) reset(game);
+    const dt = clamp(game.time - clock, 0, .1), p = game.player, b = game.boss;
+    clock = game.time;
+    trauma = Math.max(0, trauma - dt * 2.6);
+    for (const m of actors.values()) m.seen = false;
+    const hero = track('hero', p, dt), step = Math.floor(hero.stride / 26);
+    if (hero.air && p.jump <= 0) {
+      hero.squash = 1;
+      dust(p.x, p.y + 10, 9, 75);
+      trauma = Math.max(trauma, .45);
+    }
+    if (hero.step !== undefined && step !== hero.step && p.jump <= 0 && hero.go > .5) dust(p.x, p.y + 12, 2, 18);
+    if (p.hp < hero.hp) trauma = Math.max(trauma, .7);
+    hero.step = step;
+    hero.air = p.jump > 0;
+    hero.hp = p.hp;
+    for (const e of game.room.mobs) {
+      if (e.hp <= 0) continue;
+      const m = track(e.id, e, dt);
+      m.type = e.type;
+      if (e.flash > m.flash) {
+        impact(e.x, e.y, 18, false);
+        m.squash = 1;
+      }
+      m.flash = e.flash;
+    }
+    if (b && !b.dead) {
+      const m = track('boss', b, dt);
+      if (b.flash > m.flash) {
+        impact(b.x + (p.x - b.x) * .25, b.y + 6, 40, true);
+        m.squash = 1;
+      }
+      // Boss Practice and online matches fire from their own cooldowns.
+      const { volley = 0, strike = 0 } = game.mode === 'bossPractice' && game.practiceCooldowns || {};
+      if (b.cd > m.cd + .2 || volley > casts[0] + .2) m.thrown = .22;
+      if (strike > casts[1] + .2) m.raised = .4;
+      casts = [volley, strike];
+      const slam = game.bossSlam;
+      if (slam?.phase === 'windup') m.raised = .1;
+      if (slam?.phase === 'wave' && !slammed) {
+        dust(slam.x, slam.y + 14, 12, 120);
+        trauma = Math.max(trauma, .5);
+      }
+      slammed = slam?.phase === 'wave';
+      m.flash = b.flash;
+      m.cd = b.cd;
+    }
+    for (const [key, m] of actors) if (!m.seen) {
+      actors.delete(key);
+      if (key === 'hero') continue;
+      const a = Math.atan2(m.y - p.y, m.x - p.x), big = key === 'boss';
+      if (!big && !IMP[m.type]) continue;
+      impact(m.x, m.y, big ? 40 : 18, big);
+      if (big) for (let i = 0; i < 16; i++) addBit('bill', m.x, m.y, 30, Math.cos(i) * 150, Math.sin(i) * 110, 150 + i % 4 * 30, 1.2, 1.3, i);
+      else addBit('fallen', m.x, m.y + 12, 2, Math.cos(a) * 150, Math.sin(a) * 150, 90, .5, 1, m.side);
+    }
+    const struck = new Set();
+    for (const h of game.room.hazards) if (h.done) {
+      const key = h.x + '|' + h.y;
+      struck.add(key);
+      if (!blasts.has(key)) blast(h.x, h.y, h.r);
+    }
+    blasts = struck;
+    for (const q of bits) {
+      q.age += dt;
+      q.x += q.vx * dt;
+      q.y += q.vy * dt;
+      q.z = Math.max(0, q.z + q.vz * dt);
+      if (q.kind !== 'dust') q.vz -= 340 * dt;
+    }
+    bits = bits.filter(q => q.age < q.life);
+  }
+  function shake() {
+    if (calm || trauma <= 0) return { x: 0, y: 0 };
+    const force = trauma * trauma * 7;
+    return { x: Math.sin(clock * 91) * force, y: Math.cos(clock * 77) * force };
+  }
+
+  // --- Figures --------------------------------------------------------------
+  function arm(x0, y0, x1, y1) {
+    const n = Math.max(1, Math.ceil(Math.hypot(x1 - x0, y1 - y0))), at = i => [Math.round(x0 + (x1 - x0) * i / n), Math.round(y0 + (y1 - y0) * i / n)];
+    for (let i = 0; i <= n; i++) { const [x, y] = at(i); box(INK, x - 2, y - 3, 4, 6); box(INK, x - 3, y - 2, 6, 4); }
+    for (let i = 0; i <= n; i++) { const [x, y] = at(i); box('#2f4a80', x - 2, y - 2, 4, 4); }
+    for (let i = 0; i <= n; i++) { const [x, y] = at(i); box('#4365a8', x - 2, y - 2, 3, 1); }
+    const [x, y] = at(n);
+    box('#f4f1e6', x - 2, y - 2, 4, 4);
+  }
+  function weapon(origin, height) {
+    const pose = weaponPose(origin), angle = Math.atan2(pose.ty - pose.hy, pose.tx - pose.hx), reach = Math.hypot(pose.tx - pose.hx, pose.ty - pose.hy) - 30,
+      side = Math.cos(origin.face || 0) < 0 ? -1 : 1,
+      x = X(pose.hx + Math.cos(angle) * reach), y = Y(pose.hy - height + Math.sin(angle) * reach + 4),
+      sx = X(origin.x) + side * 7, sy = Y(origin.y - height + 13) - 13;
+    if (Math.hypot(x - sx, y - sy) > 5) arm(sx, sy, x - Math.round(Math.cos(angle) * 3), y - Math.round(Math.sin(angle) * 3));
+    bundle(x, y, angle);
+    box(INK, x - 3, y - 2, 6, 5);
+    box(INK, x - 2, y - 3, 4, 7);
+    box('#ffa45f', x - 2, y - 2, 4, 5);
+    box('#ffbf82', x - 2, y - 2, 3, 1);
+  }
+  function hero(p, height = 0) {
+    const m = actors.get('hero') || { stride: 0, go: 0, side: 1, squash: 0 }, away = Math.sin(p.face || 0) < -.72,
+      frame = height > 0 ? 'air' : m.go > .4 ? 1 + Math.floor(m.stride / 14) % 4 : 0, x = X(p.x), foot = Y(p.y + 13);
+    shadow(x, foot, 10 - Math.round(height / 12));
+    if (away) weapon(p, height);
+    stamp('hero' + frame + away, heroArt(frame, away), x, foot - Math.round(height / cell), m.side < 0, false, 1 + m.squash * .18, 1 - m.squash * .22);
+    if (!away) weapon(p, height);
+  }
+  function boss(b, chapter, practising) {
+    const m = actors.get('boss') || { stride: 0, go: 0, side: 1, squash: 0, thrown: 0, raised: 0 },
+      step = m.go > .4 ? 1 + Math.floor(m.stride / 9) % 2 : 0, pose = m.raised > 0 ? 'up' : m.thrown > 0 ? 'out' : practising ? 'rest' : b.grace <= 0 && b.stun <= 0 && b.cd < .3 ? 'up' : 'rest',
+      x = X(b.x), foot = Y(b.y + 20);
+    shadow(x, foot, 15);
+    // The sprite faces left, toward its throwing arm.
+    stamp('boss' + chapter + step + pose, bossArts[chapter - 1](step, pose), x - m.side * Math.round(Math.sin(m.squash * Math.PI) * 3), foot - (step ? 1 : Math.sin(clock * 5) > .3 ? 1 : 0), m.side > 0, b.flash > .04);
+  }
+  function barrel(e, x, y) {
+    const c = Math.cos(e.face), s = Math.sin(e.face);
+    for (const [grow, color] of [[1, INK], [0, '#e9dcff']]) for (let i = 5; i <= 17 + grow; i++) {
+      const w = (i > 13 ? 6 : 4) + grow * 2;
+      box(color, Math.round(x + c * i - w / 2), Math.round(y + s * i - w / 2), w, w);
+    }
+    box('#4b3580', Math.round(x + c * 17) - 1, Math.round(y + s * 17) - 1, 3, 3);
+  }
+  function mob(e, chapter) {
+    const m = actors.get(e.id) || { stride: 0, go: 0, side: 1, squash: 0 }, step = m.go > .4 ? 1 + Math.floor(m.stride / 10) % 2 : 0,
+      wind = e.type === 'charger' && e.charge <= 0 && e.t < .5 && e.stun <= 0, x = X(e.x) + (wind ? Math.floor(clock * 30) % 2 : 0), foot = Y(e.y + e.r * .7),
+      guard = e.type === 'shield' && e.broken <= 0, c = Math.cos(e.face), s = Math.sin(e.face), front = Math.abs(s) > .8;
+    const plate = () => stamp(front ? 'plateFront' : 'plateSide', front ? plateFront : plateSide, x + Math.round(c * 12), foot + Math.round(s * 6), c < 0);
+    if (e.type === 'turret') {
+      shadow(x, foot, 14);
+      if (s < 0) barrel(e, x, foot - 12);
+      stamp('turret', impArt('turret', 0), x, foot, m.side < 0, e.flash > .02, 1 + m.squash * .12, 1 - m.squash * .15);
+      if (s >= 0) barrel(e, x, foot - 12);
+      return;
+    }
+    if (chapter === 3 && e.type === 'shooter') {
+      shadow(x, foot + 2, 8);
+      stamp('drone' + Math.floor(clock * 24) % 2, impArt('drone', Math.floor(clock * 24) % 2), x, foot - 4 - Math.round(Math.sin(e.age * 5) * 2), m.side < 0, e.flash > .02, 1 + m.squash * .24, 1 - m.squash * .3);
+      return;
+    }
+    shadow(x, foot, e.r > 18 ? 11 : e.r < 12 ? 6 : 9);
+    if (guard && s < -.2) plate();
+    stamp(e.type + step, impArt(e.type, step), x, foot - (step === 1 ? 2 : 0), m.side < 0, e.flash > .02, 1 + m.squash * .24, 1 - m.squash * .3);
+    if (guard && s >= -.2) plate();
+  }
+
+  // --- Effects --------------------------------------------------------------
+  function slash(s) {
+    const k = 1 - s.life / s.max, reach = s.r / cell - 1, half = PLAYER_ABILITIES.melee.arc / 2, turn = Math.cos(s.face) < 0 ? -1 : 1, cx = X(s.x), cy = Y(s.y - 4), steps = 46;
+    // The arc covers the real reach and angle of the swing.
+    for (let i = Math.floor(steps * k * .8); i < steps; i++) {
+      const a = s.face + turn * (i / steps * 2 - 1) * half, wide = i / steps * 8;
+      for (let n = 0; n < wide; n += 2) box((s.clone ? ['#ffffff', '#e4cbff', '#b28be6'] : ['#ffffff', '#fff3b8', '#ffe38a'])[Math.min(2, Math.floor(n / 3))] + (i < steps * .35 ? '88' : 'ee'), Math.round(cx + Math.cos(a) * (reach - n)), Math.round(cy + Math.sin(a) * (reach - n)), 2, 2);
+    }
+  }
+  function spark(x, y, n, c) {
+    box(c, x - n, y, n * 2 + 1, 1);
+    box(c, x, y - n, 1, n * 2 + 1);
+    for (let i = 1; i < n * .6; i++) for (const [a, b] of [[1, 1], [1, -1], [-1, 1], [-1, -1]]) box(c, x + i * a, y + i * b);
+  }
+  function particles() {
+    for (const q of bits) {
+      const k = q.age / q.life, x = X(q.x), y = Y(q.y - q.z);
+      if (q.kind === 'star') {
+        spark(x, y, Math.round(q.size * .55 * (.7 + k * .5)), '#ffffff');
+        spark(x, y, Math.round(q.size * .34), '#ffe38a');
+      } else if (q.kind === 'bill') {
+        if (k > .8 && Math.floor(q.age * 40) % 2) continue;
+        const w = Math.abs(Math.sin(q.age * 11 + q.spin)) > .5 ? 7 : 4;
+        box(INK, x - 1, y - 1, w + 2, 6);
+        box('#c7e09b', x, y, w, 4);
+        box('#4c7a4c', x + (w >> 1), y + 1, 1, 2);
+      } else if (q.kind === 'fire') {
+        const w = Math.max(2, Math.round(q.size * (1 - k * .6)));
+        box(k < .2 ? '#fff6d8' : k < .45 ? '#ffd15c' : k < .7 ? '#ff7a3c' : '#5a4152', x - (w >> 1), y - (w >> 1), w, w);
+      } else if (q.kind === 'dust') {
+        const w = k < .45 ? 3 : k < .75 ? 2 : 1;
+        box('#cfd4ea', x, y - w, w, w);
+        box('#8b93b8', x, y, w, 1);
+      } else if (k < .6 || Math.floor(q.age * 30) % 2) {
+        shadow(X(q.x), Y(q.y), 9);
+        stamp('fallen', fallenArt, x, y, q.spin < 0);
+      }
+    }
+  }
+  function bullet(b) {
+    const x = X(b.x), y = Y(b.y);
+    oval('#0b0d2270', x + 1, y + 6, 4, 1);
+    if (b.kind === 'homingPoop') stamp('poop', poopArt, x, y + 5 + (Math.floor(b.life * 6) % 2), Math.floor(b.life * 3) % 2 > 0);
+    else {
+      const gold = b.kind === 'urine', d = Math.hypot(b.vx, b.vy) || 1;
+      box(gold ? '#f7c93d80' : '#ff9db480', x - Math.round(b.vx / d * 8) - 1, y - Math.round(b.vy / d * 8) - 1, 3, 2);
+      stamp(gold ? 'coin' : 'orb', gold ? coinArt : orbArt, x, y);
+    }
+  }
+
+  // --- Scenery: painted once on the same grid ---------------------------------
+  const EDGE = 130;
+  let sceneLeft = 0, sceneTop = 0;
+  function paintScenery(chapter) {
+    const keep = [g, left, top];
+    sceneLeft = Math.floor((ARENA.left - EDGE) / cell);
+    sceneTop = Math.floor((ARENA.top - EDGE) / cell);
+    const size = Math.ceil((ARENA.size + EDGE * 2) / cell);
+    const image = surface(size, size);
+    g = image.getContext('2d');
+    left = sceneLeft;
+    top = sceneTop;
+    const x0 = X(ARENA.left), y0 = Y(ARENA.top), x1 = X(ARENA.right), y1 = Y(ARENA.bottom), cx = X(ARENA.centerX), cy = Y(ARENA.centerY);
+    VoidStages.paint(chapter, { g, X, Y, size, x0, y0, x1, y1, cx, cy, box, oval });
+    [g, left, top] = keep;
+    return image;
+  }
+  function blit(image, x, y) {
+    ctx.save();
+    ctx.imageSmoothingEnabled = false;
+    ctx.drawImage(image, x * cell, y * cell, image.width * cell, image.height * cell);
+    ctx.restore();
+  }
+  function floor(game) {
+    measure();
+    if (!scenery.has(game.chapter)) scenery.set(game.chapter, paintScenery(game.chapter));
+    blit(scenery.get(game.chapter), sceneLeft, sceneTop);
+  }
+  // The arrows move at the speed the belt carries fighters.
+  function belts() {
+    for (const belt of CONVEYORS) {
+      const y = Y(belt.y + belt.height / 2), from = X(ARENA.left + 17) + 9, to = X(ARENA.right - 17) - 9, gap = 24, turn = belt.direction,
+        slide = ((clock * 70 / cell * turn) % gap + gap) % gap;
+      for (let x = from - gap + Math.floor(slide); x < to; x += gap) for (let i = -5; i <= 5; i++) {
+        const at = x + turn * (5 - Math.abs(i));
+        if (at >= from && at + 3 <= to) box(i < 0 ? '#e0b34c' : '#b0893a', at, y + i, 3, 1);
+      }
+    }
+  }
+  // Warned strikes: the outer ring is the exact blast area, the inner ring is the countdown.
+  function warning(h) {
+    if (h.done) return;
+    const x = X(h.x), y = Y(h.y), radius = h.r / cell, k = clamp(1 - h.t / h.max, 0, 1), hot = h.t < .5 && Math.floor(h.t * 14) % 2;
+    oval(hot ? '#ff6a4a60' : '#ff5a4030', x, y, Math.round(radius), Math.round(radius));
+    ring('#ff7a55', x, y, radius, 2, 6);
+    ring('#ffc08a', x, y, radius * k, 1);
+    box(INK, x - 2, y - 8, 5, 16); box('#ffe38a', x - 1, y - 7, 3, 9); box('#ffe38a', x - 1, y + 4, 3, 3);
+  }
+  // Boss shockwave: the dashed ring is its exact reach, the thick ring is the wave to jump.
+  function shockwave(s) {
+    const rules = VoidBossSkills.SLAM, x = X(s.x), y = Y(s.y), reach = rules.reach / cell;
+    if (s.phase === 'windup') {
+      const k = clamp(1 - s.t / rules.windup, 0, 1), fill = Math.round(reach * k);
+      oval('#ffb05018', x, y, Math.round(reach), Math.round(reach));
+      oval('#ffb05030', x, y, fill, fill);
+      ring('#ffd27a', x, y, reach, 2, 6);
+      return;
+    }
+    const wide = Math.round(rules.thickness * 2 / cell);
+    for (let i = 0; i < wide; i += 2) ring(i < 2 ? '#8a4b2a' : i > wide - 3 ? '#fff6d8' : '#ffd15c', x, y, s.r / cell - wide / 2 + i, 2);
+  }
+  function missile(h) {
+    if (!h.done && h.t < .42) stamp('missile', missileArt, X(h.x), Y(h.y - h.t * 900));
+  }
+  function field(z) {
+    const x = X(z.x), y = Y(z.y), radius = z.r / cell, c = z.kind === 'settle' ? '#f7d782' : z.kind === 'pull' ? '#a6e5f0' : '#d9fb76';
+    oval(c + '1c', x, y, Math.round(radius), Math.round(radius));
+    ring(c, x, y, radius, 2, 6);
+    if (z.kind === 'pull') ring(c, x, y, radius * (1 - clock * 2 % 1), 1, 3);
+  }
+  function shot(s) {
+    const a = Math.atan2(s.vy, s.vx), x = X(s.x), y = Y(s.y);
+    if (s.kind === 'shard') {
+      for (let i = -4; i <= 4; i++) box(i > 1 ? '#fff' : '#ffafc5', Math.round(x + Math.cos(a) * i) - 1, Math.round(y + Math.sin(a) * i) - 1, i > 2 ? 1 : 2, i > 2 ? 1 : 2);
+    } else for (const radius of [6, 10]) ring(s.kind === 'echo' ? '#9ff7d1' : s.kind === 'clone' ? '#d4b1ff' : '#fff0a5', x - Math.round(Math.cos(a) * 3), y - Math.round(Math.sin(a) * 3), radius, 2, 0, a - .9, a + .9);
+  }
+  // Everything that stands on the floor, drawn small and enlarged as one picture.
+  function figures(game, jumpHeight, heroVisible) {
+    const p = game.player, room = game.room, width = Math.ceil(camera.viewWidth / cell) + 14, height = Math.ceil(camera.viewHeight / cell) + 14;
+    if (!layer || layer.width !== width || layer.height !== height) layer = surface(width, height);
+    g = layer.getContext('2d');
+    g.imageSmoothingEnabled = false;
+    g.clearRect(0, 0, width, height);
+    left = Math.floor((camera.x - camera.viewWidth / 2) / cell) - 7;
+    top = Math.floor((camera.y - camera.viewHeight / 2) / cell) - 7;
+    if (game.chapter === 2) belts();
+    for (const z of room.fields) field(z);
+    for (const h of room.hazards) warning(h);
+    if (game.bossSlam) shockwave(game.bossSlam);
+    if (room.pickup && !room.pickup.used) {
+      const kit = room.pickup;
+      shadow(X(kit.x), Y(kit.y + 12), 10);
+      stamp('kit', kitArt, X(kit.x), Y(kit.y + 12) - (Math.sin(clock * 4) > 0 ? 2 : 1));
+    }
+    if (p.jump > 0) {
+      ring('#d9fb76', X(p.x), Y(p.y), PLAYER_ABILITIES.landing.radius / cell, 1, 4);
+      oval('#0b0d22b0', X(p.x), Y(p.y + 13), 7, 2);
+    }
+    const list = room.mobs.filter(e => e.hp > 0 && IMP[e.type]).map(e => [e.y, () => mob(e, game.chapter)]);
+    for (const c of room.clones) list.push([c.y, () => { g.globalAlpha = .45; hero(c); g.globalAlpha = 1; }]);
+    if (game.boss && !game.boss.dead) list.push([game.boss.y + 8, () => boss(game.boss, game.chapter, game.mode === 'bossPractice' || game.pausedFrom === 'bossPractice')]);
+    if (heroVisible) list.push([p.y, () => hero(p, jumpHeight)]);
+    for (const [, show] of list.sort((a, b) => a[0] - b[0])) show();
+    for (const s of room.swings) slash(s);
+    for (const s of room.shots) shot(s);
+    for (const h of room.hazards) missile(h);
+    particles();
+    for (const e of room.effects) {
+      const k = 1 - e.life / e.max;
+      g.globalAlpha = k < .6 ? .9 : .45;
+      ring(e.color, X(e.x), Y(e.y), e.r / cell * Math.max(.15, k), 2, k > .5 ? 3 : 0);
+      g.globalAlpha = 1;
+    }
+    for (const b of room.bullets) bullet(b);
+    blit(layer, left, top);
+  }
+  // Keeps the hearts and Boss bar readable over the curtain, in screen pixels.
+  function veil() {
+    const height = Math.min(130, camera.height * .2), fade = ctx.createLinearGradient(0, 0, 0, height);
+    fade.addColorStop(0, '#0a0e2468');
+    fade.addColorStop(.75, '#0a0e2448');
+    fade.addColorStop(1, '#0a0e2400');
+    ctx.fillStyle = fade;
+    ctx.fillRect(0, 0, camera.width, height);
+  }
+  // The same sprites on another canvas, in whole pixels: Boss strip and Guide cards.
+  function figure(paint, width, height, art, tall) {
+    const keep = g, k = Math.max(1, Math.floor(height / tall));
+    g = paint;
+    paint.save();
+    paint.imageSmoothingEnabled = false;
+    paint.translate(Math.round(width / 2), height);
+    paint.scale(k, k);
+    stamp(...art);
+    paint.restore();
+    g = keep;
+  }
+  const portrait = (paint, width, height, chapter) => figure(paint, width, height, ['boss' + chapter + '0rest', bossArts[chapter - 1](0, 'rest'), 0, 3, true], 58);
+  const card = (paint, width, height, kind) => {
+    const chapter = ['biden', 'pooh', 'mojtaba'].indexOf(kind) + 1;
+    if (chapter) figure(paint, width, height, ['boss' + chapter + '0rest', bossArts[chapter - 1](0, 'rest'), 0, -1, true], 60);
+    else if (kind === 'trump') figure(paint, width, height, ['hero0false', heroArt(0, false), 0, -2], 40);
+    else figure(paint, width, height, [kind + '0', impArt(kind, 0), 0, -6], 40);
+  };
+
+  // --- Main menu --------------------------------------------------------------
+  // Three rivals behind Donald on the debate stage. `at` is the stage position and
+  // size that VoidScene picked for this screen, in CSS pixels.
+  let backdrop = null, backdropKey = '';
+  function menu(at, time) {
+    const keep = [g, left, top, cell], k = Math.max(1, Math.round(at.unit * 1.5 * viewDpr)) / viewDpr,
+      width = Math.ceil(camera.width / k), height = Math.ceil(camera.height / k), x = Math.round(at.x / k), floorY = Math.round(at.y / k), key = [width, height, x, floorY].join();
+    if (key !== backdropKey) {
+      backdropKey = key;
+      backdrop = surface(width, height);
+      layer = null;
+      g = backdrop.getContext('2d');
+      const y = floorY - 26;
+      for (let j = 0; j < height; j++) for (let i = 0; i < width; i++) box(Math.floor((Math.atan2(j - y, i - x) + Math.PI) / TAU * 28) % 2 ? '#1e3157' : '#16233f', i, j);
+      box('#0f1a30', 0, floorY + 4, width, height);
+      box('#e3b85c', 0, floorY + 3, width, 1); box('#a92b3c', 0, floorY + 4, width, 4); box('#7d1f33', 0, floorY + 8, width, 2); box(INK, 0, floorY + 10, width, 1);
+      // Plain trim beside the figures on wide screens, where menu links sit on it.
+      for (let i = width > height ? x - 48 : x % 12 - 12; i < width; i += 12) { box('#e3b85c', i - 1, floorY + 6, 3, 1); box('#e3b85c', i, floorY + 5, 1, 3); }
+      for (let i = 0; i < 40; i++) box(['#a83445', '#b99750', '#4d74b4'][i % 3], i * 97 % width, floorY + 14 + i * 61 % Math.max(1, height - floorY), 2, 1);
+    }
+    const image = layer && layer.menu === key ? layer : surface(width, height);
+    image.menu = key;
+    layer = image;
+    g = layer.getContext('2d');
+    g.imageSmoothingEnabled = false;
+    g.clearRect(0, 0, width, height);
+    g.drawImage(backdrop, 0, 0);
+    cell = 1.8;
+    left = -x;
+    top = -floorY - 9;
+    actors.clear();
+    const beat = calm ? 0 : time / 1000;
+    [[-32, 0], [31, 2], [0, 1]].forEach(([dx, i]) => {
+      const lift = !calm && Math.sin(beat * 1.9 + i * 1.7) > .55 ? 1 : 0, high = i === 1 ? 7 : 0;
+      shadow(x + dx, floorY + 2 - high, 15);
+      stamp('boss' + (i + 1) + '0rest', bossArts[i](0, 'rest'), x + dx, floorY + 2 - high - lift, i === 0);
+    });
+    const p = { x: -7 * cell, y: -13, face: -.32 + Math.round(Math.sin(beat * 2.4) * 1.4) * .1 };
+    hero(p);
+    ctx.save();
+    ctx.imageSmoothingEnabled = false;
+    ctx.drawImage(layer, 0, 0, width * k, height * k);
+    ctx.restore();
+    [g, left, top, cell] = keep;
+  }
+  return Object.freeze({
+    // Browsers that cannot create canvases keep the plain drawing in render.js.
+    supported, update, shake, veil, floor, figures, portrait, card, menu
+  });
+})();
