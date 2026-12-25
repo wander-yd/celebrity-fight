@@ -157,10 +157,11 @@ function person(x, y, kind = 'trump', scale = 1, paint = ctx, lift = 0) {
   ctx.restore();
 }
 function weaponPose(origin) {
+  const rules = attackRules(origin);
   const swing = game.room.melee.find(s => s.origin === origin);
   let face = swing ? swing.face : origin.face || 0;
-  if (swing && !swing.clone && swing.elapsed >= PLAYER_ABILITIES.melee.impact) {
-    const recovery = clamp((swing.elapsed - PLAYER_ABILITIES.melee.impact) / (PLAYER_ABILITIES.melee.cycle - PLAYER_ABILITIES.melee.impact), 0, 1);
+  if (swing && !swing.clone && swing.elapsed >= rules.impact) {
+    const recovery = clamp((swing.elapsed - rules.impact) / (rules.cycle - rules.impact), 0, 1);
     const turn = Math.atan2(Math.sin((origin.face || 0) - face), Math.cos((origin.face || 0) - face));
     face += turn * recovery;
   }
@@ -186,18 +187,18 @@ function weaponPose(origin) {
     };
   if (!swing) return idle;
   let a, b, t;
-  if (swing.elapsed < PLAYER_ABILITIES.melee.windup) {
+  if (swing.elapsed < rules.windup) {
     a = idle;
     b = raised;
-    t = swing.elapsed / PLAYER_ABILITIES.melee.windup;
-  } else if (swing.elapsed < PLAYER_ABILITIES.melee.impact) {
+    t = swing.elapsed / rules.windup;
+  } else if (swing.elapsed < rules.impact) {
     a = raised;
     b = impact;
-    t = (swing.elapsed - PLAYER_ABILITIES.melee.windup) / (PLAYER_ABILITIES.melee.impact - PLAYER_ABILITIES.melee.windup);
+    t = (swing.elapsed - rules.windup) / (rules.impact - rules.windup);
   } else {
     a = impact;
     b = idle;
-    t = (swing.elapsed - PLAYER_ABILITIES.melee.impact) / (PLAYER_ABILITIES.melee.cycle - PLAYER_ABILITIES.melee.impact);
+    t = (swing.elapsed - rules.impact) / (rules.cycle - rules.impact);
   }
   t = clamp(t, 0, 1);
   return {
@@ -399,7 +400,7 @@ function draw() {
       ctx.stroke();
     }
   }
-  for (const pool of r.puddles) {
+  if (!pixels || !g.duel) for (const pool of r.puddles) {
     ellipse(pool.x, pool.y, pool.r, pool.r * .62, '#9c805075');
     text('SLOW', pool.x, pool.y + 4, 9, '#d8c69a', 'center');
   }
@@ -472,7 +473,7 @@ function draw() {
     drawBoss(true);
   } else drawFigures(r, heroes);
   if (g.partner) for (const { hunter, height } of heroes) {
-    if (hunter.hp > 0 && !(playsHunter() && hunter === p)) text(playsHunter() ? 'TEAMMATE' : 'HUNTER ' + (hunter.slot + 1), hunter.x, hunter.y - 60 - height, 11, hunter.slot ? '#ffffff' : '#9cc0ff', 'center', true);
+    if (hunter.hp > 0 && !(playsHunter() && hunter === p)) text(VoidCast.find(hunter.who)?.short || 'HUNTER', hunter.x, hunter.y - 60 - height, 11, hunter.slot ? '#ffffff' : '#9cc0ff', 'center', true);
   }
   for (const l of r.labels) {
     ctx.save();
@@ -624,7 +625,7 @@ function drawOpponentArrows() {
   if (!playsHunter()) for (const hunter of game.bodies()) drawArrow(hunter, '#ffa07d');
   else {
     drawArrow(game.boss, '#ffa07d');
-    if (game.partner?.hp > 0) drawArrow(game.partner, '#9cc0ff');
+    for (const mate of game.partners) if (mate.hp > 0) drawArrow(mate, '#9cc0ff');
   }
 }
 function drawArrow(target, color) {
@@ -648,7 +649,7 @@ function drawArrow(target, color) {
 }
 // Windup: the full reach fills in. Wave: a solid ring the Hunter must jump.
 function drawShockwave() {
-  const slam = game.bossSlam, rules = VoidBossSkills.SLAM;
+  const slam = game.bossSlam, rules = slam;
   if (!slam) return;
   const windup = slam.phase === 'windup';
   ctx.save();

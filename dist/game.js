@@ -12,9 +12,12 @@ function showNetworkStatus(state) {
 }
 const networkTest = VoidNetwork.create({
   game,
+  crew: VoidAI.createCrew(game),
+  cast: side => chosen[side],
   onStatus: showNetworkStatus,
-  onConnected(role, hunters) {
-    game.startDuel(hunters);
+  // On a Hunter's device the first snapshot brings the real cast.
+  onConnected(role, hunters, cast = []) {
+    game.startDuel(hunters, VoidAI.fillCast({ boss: chosen.boss, hunters: Array.from({ length: hunters }, (_, i) => cast[i]) }));
     updateSoundButton('network-sound');
     release();
     syncOverlay();
@@ -40,7 +43,7 @@ document.getElementById('slam').onpointerdown = e => {
 };
 // A downed online Hunter watches the teammate who is still fighting.
 function watchedHunter() {
-  return game.player.hp <= 0 && game.partner?.hp > 0 ? game.partner : game.player;
+  return game.player.hp > 0 ? game.player : game.partners.find(h => h.hp > 0) || game.player;
 }
 // Seconds each kind of hit holds the picture. Presentation timing only: no combat step changes.
 const HIT_STOPS = Object.freeze({ hit: .035, bossHit: .05, kill: .055, bossdead: .15, hurt: .07 });
@@ -77,7 +80,7 @@ function loop(t) {
       aiMatch.step(dt, command);
       if (playsHunter()) touchController.acceptAttack();
     }
-    else game.step(dt, VoidInput.simulation(command), networkTest.role === 'boss' ? networkTest.hunterInput() : null);
+    else game.step(dt, VoidInput.simulation(command), networkTest.role === 'boss' ? networkTest.hunterInput(dt) : null);
     networkTest.tick(dt);
     playerController.afterStep(command, previousSwing);
     if (game.player.hp < lastHp) heartFlash = .35;

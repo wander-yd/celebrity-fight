@@ -5,11 +5,11 @@ const { harness } = require('./harness.cjs');
 let now = 1000;
 const env = { performance: { now: () => now }, setTimeout: () => 0, clearTimeout() {} };
 vm.createContext(env);
-for (const file of ['weapon.js', 'pickup.js', 'actor-state.js', 'projectile.js', 'effects.js', 'boss-skills.js', 'match.js', 'core.js', 'controller.js', 'transport.js', 'network.js']) {
+for (const file of ['weapon.js', 'pickup.js', 'actor-state.js', 'projectile.js', 'effects.js', 'characters.js', 'boss-skills.js', 'match.js', 'core.js', 'controller.js', 'ai.js', 'transport.js', 'network.js']) {
   vm.runInContext(fs.readFileSync('dist/' + file, 'utf8'), env, { filename: file });
 }
 const { Arena, PLAYER_ABILITIES } = env.VoidArena;
-const Net = vm.runInContext('VoidNetwork', env);
+const Net = vm.runInContext('VoidNetwork', env), AI = vm.runInContext('VoidAI', env);
 const STEP = 1 / 60;
 const pass = name => console.log('PASS ' + name);
 function duel() {
@@ -61,8 +61,8 @@ class FakePeer extends Emitter {
 env.Peer = FakePeer;
 const newest = () => [...peers.values()].at(-1);
 function device() {
-  const d = { game: new Arena(() => .5), exits: [], status: {} };
-  d.net = Net.create({ game: d.game, onStatus: s => d.status = s, onConnected: (role, hunters) => { d.game.startDuel(hunters); d.started = (d.started || 0) + 1; }, onExit: m => d.exits.push(m) });
+  const d = { game: new Arena(() => .5), exits: [], status: {}, who: { boss: 'khamenei', hunter: 'trump' } };
+  d.net = Net.create({ game: d.game, crew: AI.createCrew(d.game, () => .5), cast: side => d.who[side], onStatus: s => d.status = s, onConnected: (role, hunters, cast = []) => { d.game.startDuel(hunters, { boss: d.who.boss, hunters: cast }); d.started = (d.started || 0) + 1; }, onExit: m => d.exits.push(m) });
   return d;
 }
 function link() {
@@ -76,6 +76,7 @@ function link() {
   assert.ok(!boss.net.connected && !hunter.net.connected, 'the host decides when to start');
   assert.match(hunter.status.text, /waiting for the host/i);
   assert.equal(boss.status.hunters, 1);
+  boss.net.setSeats(1);
   assert.equal(boss.net.start(), true);
   assert.ok(boss.net.connected && hunter.net.connected);
   boss.game.duel.countdown = 0;
@@ -88,7 +89,7 @@ function run(pair, steps, command = idle) {
     arrive();
     pair.hunter.net.sendHunterInput(command);
     pair.hunter.net.tick(STEP);
-    pair.boss.game.step(STEP, {}, pair.boss.net.hunterInput());
+    pair.boss.game.step(STEP, {}, pair.boss.net.hunterInput(STEP));
     pair.boss.net.tick(STEP);
   }
 }
@@ -288,7 +289,10 @@ function trio() {
     guest.ready();
     guest.pending();
   }
-  assert.ok([boss, ...hunters].every(d => d.net.connected && d.started === 1), 'a full room starts by itself');
+  assert.ok(!boss.net.connected, 'the host decides when to start');
+  boss.net.setSeats(hunters.length);
+  assert.equal(boss.net.start(), true);
+  assert.ok([boss, ...hunters].every(d => d.net.connected && d.started === 1));
   boss.game.duel.countdown = 0;
   return { boss, hunters };
 }
@@ -301,7 +305,7 @@ function play({ boss, hunters }, steps, commands = []) {
       h.net.sendHunterInput(commands[slot] || idle);
       h.net.tick(STEP);
     });
-    boss.game.step(STEP, {}, boss.net.hunterInput());
+    boss.game.step(STEP, {}, boss.net.hunterInput(STEP));
     boss.net.tick(STEP);
   }
 }
@@ -366,11 +370,14 @@ const near = (a, b) => Math.hypot(a.x - b.x, a.y - b.y) < 6;
   one.net.leave();
   play(match, 6);
   assert.ok(boss.net.connected && two.net.connected, 'the others play on');
-  assert.equal(boss.game.player.hp, 0);
-  assert.equal(two.game.duel.winner, null);
-  assert.match(two.game.message, /left/);
-  play(match, 200);
+  assert.equal(boss.game.player.hp, boss.game.player.maxhp, 'the computer takes the empty place');
+  assert.match(two.game.message, /computer takes over/);
+  const from = { x: boss.game.player.x, y: boss.game.player.y };
+  play(match, 60);
+  assert.ok(!near(from, boss.game.player), 'and plays it');
+  play(match, 140);
   assert.equal(two.game.messageTime, 0, 'the note goes away');
+  boss.net.setSeats(1);
   boss.net.start();
   play(match, 4);
   assert.equal(boss.game.partner, null, 'the rematch is one against one');
@@ -381,7 +388,7 @@ const near = (a, b) => Math.hypot(a.x - b.x, a.y - b.y) < 6;
   assert.ok(boss.game.player.x < x - 60 && near(two.game.player, boss.game.player), 'the remaining Hunter controls the only Hunter');
   two.net.leave();
   assert.match(boss.exits[0], /disconnected/);
-  pass('a Hunter can leave; the match and the rematch go on without them');
+  pass('a Hunter can leave; the computer takes over and a smaller rematch works');
 }
 {
   const boss = device(), hunter = device();
@@ -428,4 +435,34 @@ const near = (a, b) => Math.hypot(a.x - b.x, a.y - b.y) < 6;
   assert.deepEqual([...one.game.partner.items], [offers[1][1]]);
   boss.net.leave();
   pass('online rounds: secret picks per device, shared reveal, upgrades carried over');
+}
+{
+  const boss = device(), friends = [device(), device()];
+  boss.who.boss = 'xi';
+  friends[0].who.hunter = 'biden';
+  boss.net.host();
+  newest().ready();
+  for (const f of friends) { f.net.join(boss.status.code); const g = newest(); g.ready(); g.pending(); }
+  friends[1].who.hunter = 'kim';
+  friends[1].net.sendWho();
+  boss.net.setSeats(3);
+  assert.deepEqual([boss.status.hunters, boss.status.seats], [2, 3]);
+  boss.net.start();
+  boss.game.duel.countdown = 0;
+  const match = { boss, hunters: friends };
+  play(match, 90);
+  const all = [boss, ...friends];
+  assert.ok(all.every(d => d.game.hunters().length === 3 && d.game.boss.who === 'xi'));
+  assert.deepEqual(friends.map(d => [d.game.player.who, d.game.player.slot]), [['biden', 0], ['kim', 1]], 'everyone plays the politician they chose');
+  assert.ok(boss.game.partners[1].y !== 484 || boss.game.partners[1].x !== 229, 'the computer plays the third Hunter');
+  assert.ok(all.every(d => near(d.game.hunters().find(h => h.slot === 2), boss.game.partners[1])));
+  boss.game.damage(boss.game.boss, 9999);
+  play(match, 170);
+  boss.game.choose('boss', 0);
+  friends[0].net.choose(0);
+  friends[1].net.choose(0);
+  play(match, 130);
+  assert.ok(all.every(d => d.game.duel.phase === 'reveal' && d.game.duel.reveal.length === 4), 'the computer picks too');
+  boss.net.leave();
+  pass('two friends and a computer Hunter play their chosen politicians against one Boss');
 }

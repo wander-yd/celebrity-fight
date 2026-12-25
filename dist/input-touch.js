@@ -32,7 +32,7 @@ const touchController = (() => {
       const at = camera.worldToScreen(e);
       return at.x >= 0 && at.x <= camera.width && at.y >= 0 && at.y <= camera.height;
     });
-    const reachable = e => dist(p, e) < PLAYER_ABILITIES.melee.range + e.r;
+    const reachable = e => dist(p, e) < kitReach(p) + e.r;
     candidates.sort((a, b) => Number(reachable(b)) - Number(reachable(a)) || dist(p, a) - dist(p, b));
     const best = candidates[0], current = candidates.find(e => e.id === touchTargetId);
     const target = current && best && reachable(current) === reachable(best) && dist(p, current) <= dist(p, best) * 1.25 + 8 ? current : best;

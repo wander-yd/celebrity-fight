@@ -18,6 +18,7 @@ function engine() {
   vm.runInContext(fs.readFileSync('dist/actor-state.js', 'utf8'), env);
   vm.runInContext(fs.readFileSync('dist/projectile.js', 'utf8'), env);
 vm.runInContext(fs.readFileSync('dist/effects.js', 'utf8'), env);
+  vm.runInContext(fs.readFileSync('dist/characters.js', 'utf8'), env);
   vm.runInContext(fs.readFileSync('dist/boss-skills.js', 'utf8'), env);
   vm.runInContext(core, env);
   return env.VoidArena;
@@ -232,7 +233,7 @@ test('Debug launches Boss Practice, closes into that mode, and shows Boss-specif
   assert.equal(h.el('jump').hidden, false);
   h.run('hud()');
   assert.equal(h.el('attack').textContent, 'VOLLEY');
-  assert.equal(h.el('jump').textContent, 'STRIKE');
+  assert.equal(h.el('jump').textContent, 'MISSILE');
   h.click('pause');
   assert.equal(h.run('game.mode'), 'paused');
   h.click('resume');
@@ -353,8 +354,8 @@ test('guide and shipped UI stay English and new script assets are present', () =
   assert.ok(html.includes('aria-labelledby="debug-title"'));
   assert.ok(!html.includes('id="interact"'));
   assert.ok(!/E: SUPPLY|<kbd>E<|E to interact/.test(html));
-  assert.ok(html.includes('debug.js?v=53'));
-  assert.ok(html.indexOf('debug.js?v=53') < html.indexOf('game.js?v=53'));
+  assert.ok(html.includes('debug.js?v=54'));
+  assert.ok(html.indexOf('debug.js?v=54') < html.indexOf('game.js?v=54'));
 });
 test('in-arena HUD, cooldown ring and touch readiness agree; pause holds details and Q does nothing', () => {
   const h = harness();
@@ -424,7 +425,7 @@ test('Updates shows the loaded release and ordered rollback milestones without c
   const snapshot = h.run('JSON.stringify({mode:game.mode,time:game.time,player:game.player,room:game.room,items:game.items})');
   h.click('debug-tab-updates');
   const html = h.el('debug-body').innerHTML;
-  for (const value of ['LOADED VERSION', '<h3>0.7.1</h3>', 'Build 53', 'CURRENT', 'Boss Practice', 'Player stays visible after boss defeat', 'Landing-driven item builds', 'device playtest pending']) assert.ok(html.includes(value), value);
+  for (const value of ['LOADED VERSION', '<h3>0.8.0</h3>', 'Build 54', 'CURRENT', 'Boss Practice', 'Player stays visible after boss defeat', 'Landing-driven item builds', 'device playtest pending']) assert.ok(html.includes(value), value);
   assert.ok(html.indexOf('v31 ·') < html.indexOf('v30 ·'));
   assert.ok(!html.includes('appgver_'));
   assert.ok(!html.includes('debug-wave-'));
@@ -435,7 +436,7 @@ test('Updates shows the loaded release and ordered rollback milestones without c
   assert.ok(h.el('debug-wave-0'));
   h.click('debug-close');
   assert.equal(h.run('game.mode'), 'play');
-  const changed = fs.readFileSync('dist/releases.js', 'utf8').replace('"currentVersion": 53', '"currentVersion": 99');
+  const changed = fs.readFileSync('dist/releases.js', 'utf8').replace('"currentVersion": 54', '"currentVersion": 99');
   const oldTab = harness(undefined, {sources: {'releases.js': changed}});
   oldTab.click('debug-open');
   oldTab.unlock('voiddebug');

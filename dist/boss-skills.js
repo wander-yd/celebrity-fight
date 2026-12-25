@@ -2,10 +2,15 @@
 
 // Boss attack patterns. Arena owns cooldowns, movement, hit resolution and damage.
 const VoidBossSkills = Object.freeze({
-  SLAM: Object.freeze({ windup: .55, cooldown: 4.5, reach: 190, speed: 300, thickness: 8 }),
-  // Player-controlled Boss only; no campaign Boss uses it.
+  SLAM: VoidCast.find('khamenei').boss.slam,
+  // The three skills of a player-controlled Boss. Campaign Bosses use only `fire`.
+  beginSlam(arena, boss, rules, target) {
+    const face = Math.atan2(target.y - boss.y, target.x - boss.x);
+    arena.bossSlam = { kind: rules.kind, phase: 'windup', x: boss.x, y: boss.y, t: rules.windup, windup: rules.windup, r: 0, reach: rules.reach || rules.distance,
+      thickness: rules.thickness || 0, face, hits: [], again: arena.bossOwns('quake') };
+  },
   tickSlam(arena, dt, distance) {
-    const slam = arena.bossSlam, boss = arena.boss, rules = this.SLAM;
+    const slam = arena.bossSlam, boss = arena.boss, rules = arena.bossKit().slam;
     if (!slam) return;
     if (slam.phase === 'windup') {
       if (boss.dead || boss.stun > 0) {
@@ -16,21 +21,112 @@ const VoidBossSkills = Object.freeze({
       slam.t -= dt;
       if (slam.t > 0) return;
       slam.phase = 'wave';
-      slam.r = boss.r;
+      slam.r = slam.kind === 'charge' ? 0 : boss.r;
       arena.events.push('slam');
       return;
     }
+    if (boss.dead) { arena.bossSlam = null; return; }
     slam.r += rules.speed * dt;
+    let blocked = false;
+    if (slam.kind === 'charge') {
+      const from = { x: boss.x, y: boss.y };
+      arena.push(boss, slam.face, rules.speed * dt);
+      blocked = distance(from, boss) < rules.speed * dt * .3;
+    }
     // Once per Hunter.
     arena.hunters().forEach((hunter, slot) => {
-      if (slam.hits.includes(slot) || hunter.hp <= 0 || hunter.jump > 0 || Math.abs(distance(slam, hunter) - slam.r) >= hunter.r + rules.thickness) return;
+      if (slam.hits.includes(slot) || hunter.hp <= 0 || hunter.jump > 0) return;
+      const reached = slam.kind === 'charge' ? distance(boss, hunter) < boss.r + hunter.r + 4 : Math.abs(distance(slam, hunter) - slam.r) < hunter.r + rules.thickness;
+      if (!reached) return;
       slam.hits.push(slot);
       arena.hurt(hunter);
     });
-    if (slam.r < rules.reach) return;
+    if (slam.r < slam.reach && !blocked) return;
+    if (arena.bossOwns('mines') && !slam.again) for (let i = 0; i < 4; i++) {
+      const a = slam.face + Math.PI / 4 + i * Math.PI / 2;
+      arena.hazard(boss.x + Math.cos(a) * 105, boss.y + Math.sin(a) * 105, 46, .9, 'blast', { ownerId: boss.id });
+    }
+    if (rules.puddle) arena.room.puddles.push({ x: slam.x, y: slam.y, r: rules.puddle, life: 3.5 });
     if (!slam.again) { arena.bossSlam = null; return; }
-    Object.assign(slam, { again: false, r: boss.r, hits: [] });
+    // The second charge gets a new, shorter warning because it changes direction.
+    if (slam.kind === 'charge') this.beginSlam(arena, boss, rules, arena.nearestHunter(boss));
+    else Object.assign(slam, { r: boss.r, hits: [] });
+    Object.assign(arena.bossSlam, { again: false, ...slam.kind === 'charge' ? { t: .35, windup: .35 } : {} });
     arena.events.push('slam');
+  },
+  // Aimed skills split between two Hunters, so a second one is never ignored.
+  nearestTwo(arena, boss) {
+    const far = h => Math.hypot(h.x - boss.x, h.y - boss.y);
+    return arena.bodies().slice().sort((a, b) => far(a) - far(b)).slice(0, 2);
+  },
+  volley(arena, boss, rules, target) {
+    const more = arena.bossOwns('spray') ? 1.3 : 1, aim = Math.atan2(target.y - boss.y, target.x - boss.x);
+    if (rules.kind === 'ring') return this.practiceVolley(arena, boss);
+    if (rules.kind === 'burst') {
+      // A tight stream: the shots leave together at slightly different speeds.
+      const count = Math.round(rules.shots * more);
+      for (const prey of this.nearestTwo(arena, boss)) {
+        const at = Math.atan2(prey.y - boss.y, prey.x - boss.x);
+        for (let i = 0; i < count; i++) arena.bullet(boss, at + (i % 3 - 1) * .13, rules.speed - Math.floor(i / 3) * 55, 6);
+      }
+      return;
+    }
+    if (rules.kind === 'double') {
+      const count = Math.round(rules.shots * more);
+      for (let i = 0; i < count * 2; i++) arena.bullet(boss, aim + i * Math.PI / count, i % 2 ? rules.fast : rules.slow);
+      return;
+    }
+    if (rules.kind === 'seekers') {
+      const count = Math.round(rules.shots * more);
+      for (let i = 0; i < count; i++) Object.assign(arena.bullet(boss, aim + (i - (count - 1) / 2) * .7, rules.speed, 8), { seek: true, life: 3.2 });
+      return;
+    }
+    const count = Math.round(rules.shots * more);
+    for (let i = 0; i < count; i++) arena.bullet(boss, aim + (i - (count - 1) / 2) * rules.spread, rules.speed, 8, 'urine');
+    if (rules.kind === 'dirty') arena.bullet(boss, aim, 115, 11, 'homingPoop');
+  },
+  strike(arena, boss, rules, target) {
+    const extra = arena.bossOwns('barrage'), others = arena.bodies().filter(h => h !== target), at = { ownerId: boss.id },
+      near = (from, far) => { const a = arena.rand(0, Math.PI * 2); return { x: from.x + Math.cos(a) * far, y: from.y + Math.sin(a) * far }; };
+    if (rules.kind === 'missile') {
+      const marks = (extra ? [target, ...others] : this.nearestTwo(arena, boss)).map(h => ({ x: h.x, y: h.y }));
+      while (extra && marks.length < 3) marks.push(near(target, 100));
+      for (const mark of marks) this.practiceStrike(arena, boss, mark);
+    } else if (rules.kind === 'mess') {
+      const marks = [target, ...others].map(h => ({ x: h.x, y: h.y }));
+      while (marks.length < rules.count + (extra ? 2 : 0)) marks.push(near(target, 95));
+      for (const mark of marks) arena.hazard(mark.x, mark.y, rules.radius, rules.delay, 'poop', at);
+    } else if (rules.kind === 'wall') {
+      const line = (mark, face) => {
+        for (let i = 0; i < rules.count; i++) {
+          const off = (i - (rules.count - 1) / 2) * rules.gap, x = mark.x + Math.cos(face) * off, y = mark.y + Math.sin(face) * off;
+          if (arena.onFloor(x, y)) arena.hazard(x, y, rules.radius, rules.delay, 'blast', at);
+        }
+      };
+      const face = Math.atan2(target.y - boss.y, target.x - boss.x) + Math.PI / 2;
+      line(target, face);
+      if (extra) line(others[0] || target, face + Math.PI / 2);
+    } else if (rules.kind === 'guards') {
+      const room = rules.cap + (extra ? 1 : 0) - arena.room.mobs.length;
+      for (let i = 0; i < Math.min(room, rules.count + (extra ? 1 : 0)); i++) arena.callGuard(near(boss, 45));
+    } else if (rules.kind === 'mines') {
+      const count = rules.count + (extra ? 2 : 0), laid = arena.room.hazards.filter(h => h.mine);
+      for (const old of laid.slice(0, Math.max(0, laid.length + count - rules.cap))) old.life = old.mine.life = 0;
+      for (let i = 0; i < count; i++) {
+        const mark = i === 0 ? { x: boss.x, y: boss.y } : near(target, 90 + arena.rand(0, 70));
+        arena.hazard(mark.x, mark.y, rules.radius, rules.fuse, 'mine', { ...at, mine: { arm: .7, life: rules.life, trigger: rules.trigger } });
+      }
+    } else if (rules.kind === 'salvo') {
+      const line = face => {
+        for (let i = 0; i < rules.count; i++) {
+          const x = boss.x + Math.cos(face) * rules.gap * (i + 1), y = boss.y + Math.sin(face) * rules.gap * (i + 1);
+          if (arena.onFloor(x, y)) arena.hazard(x, y, rules.radius, rules.delay + i * rules.step, 'missile', at);
+        }
+      };
+      for (const prey of [target, ...extra ? others : []]) line(Math.atan2(prey.y - boss.y, prey.x - boss.x));
+      if (extra && !others.length) line(Math.atan2(target.y - boss.y, target.x - boss.x) + Math.PI / 2);
+    }
+    if (arena.bossOwns('agents') && arena.room.mobs.length < 5) arena.callGuard(near(boss, 45));
   },
   // These two chapter-three moves are also exposed separately in Debug's
   // Boss Practice. `fire` composes them in the same order for normal AI play.

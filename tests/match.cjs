@@ -4,7 +4,7 @@ const fs = require('fs'), vm = require('vm'), assert = require('node:assert/stri
 const { harness } = require('./harness.cjs');
 const env = {};
 vm.createContext(env);
-for (const file of ['weapon.js', 'pickup.js', 'actor-state.js', 'projectile.js', 'effects.js', 'boss-skills.js', 'match.js', 'core.js', 'controller.js', 'ai.js']) {
+for (const file of ['weapon.js', 'pickup.js', 'actor-state.js', 'projectile.js', 'effects.js', 'characters.js', 'boss-skills.js', 'match.js', 'core.js', 'controller.js', 'ai.js']) {
   vm.runInContext(fs.readFileSync('dist/' + file, 'utf8'), env, { filename: file });
 }
 const { Arena } = env.VoidArena, Match = vm.runInContext('VoidMatch', env), AI = vm.runInContext('VoidAI', env);
@@ -70,11 +70,12 @@ test('a slow player gets a random pick; a player who left is not waited for', ()
   run(other, 3);
   other.choose('boss', 0);
   other.choose(0, 0);
+  const together = other.boss.maxhp;
   other.dropHunter(1);
   assert.equal(other.duel.phase, 'reveal');
   run(other, 4.1);
   assert.equal(other.partner.hp, 0);
-  assert.ok(other.boss.maxhp < 190, 'Boss health follows the Hunters who are left');
+  assert.ok(other.boss.maxhp < together * .6, 'Boss health follows the Hunters who are left');
 });
 test('offers never repeat owned upgrades and lead with a counter', () => {
   const random = seeded(5);
@@ -84,7 +85,8 @@ test('offers never repeat owned upgrades and lead with a counter', () => {
     assert.equal(offer[0], 'landing', 'the one left that answers Motorcade');
   }
   const ids = [...Match.HUNTER, ...Match.BOSS].map(u => u.id);
-  assert.equal(new Set(ids).size, 12);
+  assert.equal(new Set(ids).size, 20);
+  assert.ok(Array.from({ length: 200 }, () => Match.offer('hunter', [], [], random)).every(o => !o.includes('sweep')), 'no guard upgrade without guards');
   for (const u of [...Match.HUNTER, ...Match.BOSS]) assert.ok(u.counters.every(id => ids.includes(id)));
 });
 test('every Hunter upgrade changes the fight for its owner only', () => {
@@ -170,6 +172,14 @@ test('one person can play a whole match on either side from the menu', () => {
     const h = harness();
     h.click('versus-ai');
     h.click('ai-' + side);
+    assert.match(h.el('overlay').innerHTML, /cast-kim/);
+    h.click('cast-putin');
+    h.click('versus-hunters');
+    h.click('seat-0');
+    h.click('versus-start');
+    assert.equal(h.run('game.hunters().length'), 3);
+    assert.equal(h.run('playsHunter()?game.player.who:game.boss.who'), 'putin');
+    assert.equal(h.run('playsHunter()?game.boss.who:game.player.who'), 'trump', 'the computer plays who you asked for');
     assert.equal(h.run('game.duel.side'), side);
     assert.equal(h.run('playsHunter()'), side === 'hunter');
     h.run('game.duel.countdown=0');
@@ -195,6 +205,7 @@ test('one person can play a whole match on either side from the menu', () => {
     assert.equal(h.run('game.duel.side'), side);
     h.run("game.duel.winner=game.duel.champion='boss';syncOverlay()");
     h.click('switch-side');
+    h.click('versus-start');
     assert.notEqual(h.run('game.duel.side'), side);
   }
 });

@@ -87,10 +87,12 @@
   const MATCH = Object.freeze({
     // Boss health by Hunter count, and what each finished draft adds to it: two
     // Hunters gain two upgrades a round and the Boss only one. Set from computer-only matches.
-    bossHealth: Object.freeze([0, .7, 1.6]), bossGrowth: Object.freeze([0, .08, .45]),
+    bossHealth: Object.freeze([0, .72, 1.55, 2.4]), bossGrowth: Object.freeze([0, .1, .4, .8]),
+    // Skills also come back sooner against more Hunters.
+    bossTempo: Object.freeze([1, 1, .92, .74]),
     roundEnd: 2.4, reveal: 4, draftTime: 30,
     checkDamage: 1, markDuration: 3, markBonus: 1.5, slowMove: .6, pullSpeed: 220,
-    hasteSpeed: 1.25, drain: 8
+    hasteSpeed: 1.25, drain: 8, puddleSpeed: .6, rushSpeed: 1.45, rushTime: 1.5, vetoReach: 72, rageSpeed: .7, sweep: 5, oilEvery: 1.1, guardHealth: 8, guardSpeed: 120
   });
   const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
   const dist = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
@@ -290,22 +292,25 @@
     get theme() {
       return THEMES[this.chapter - 1];
     }
-    // The second Hunter exists only in a 1-against-2 match.
+    // More Hunters exist only in a match. `player` is always the first.
+    get partner() {
+      return this.partners[0] || null;
+    }
     hunters() {
-      return this.partner ? [this.player, this.partner] : [this.player];
+      return this.partners.length ? [this.player, ...this.partners] : [this.player];
     }
     // Hunters that attacks can reach.
     bodies() {
-      return this.partner ? this.hunters().filter(h => h.hp > 0) : [this.player];
+      return this.partners.length ? this.hunters().filter(h => h.hp > 0) : [this.player];
     }
     nearestHunter(from) {
       return this.bodies().sort((a, b) => dist(a, from) - dist(b, from))[0] || this.player;
     }
-    // The Hunter rules act on `player`. Run them for the second Hunter by trading places.
-    asPartner(run) {
+    // The Hunter rules act on `player`. Run them for another Hunter by trading places.
+    asPartner(index, run) {
       const trade = () => {
-        [this.player, this.partner] = [this.partner, this.player];
-        [this.practiceHunterAttackQueued, this.partnerAttackQueued] = [this.partnerAttackQueued, this.practiceHunterAttackQueued];
+        [this.player, this.partners[index]] = [this.partners[index], this.player];
+        [this.practiceHunterAttackQueued, this.partnerAttacks[index]] = [!!this.partnerAttacks[index], this.practiceHunterAttackQueued];
       };
       trade();
       try { return run(); } finally { trade(); }
@@ -350,8 +355,8 @@
       this.practiceHunterAttackQueued = false;
       this.practiceResetTimer = 0;
       this.duel = null;
-      this.partner = null;
-      this.partnerAttackQueued = false;
+      this.partners = [];
+      this.partnerAttacks = [];
       this.draft = null;
       this.bossSlam = null;
       this.player = ActorState.player(PLAYER_ABILITIES, { x: 80, y: 336 });
@@ -485,6 +490,10 @@
       hunter.inv = PLAYER_ABILITIES.health.hurtProtection;
       this.effect(hunter.x, hunter.y, 40, '#ff876f');
       this.events.push('hurt');
+      if (hunter.hp <= 0 && this.duel && !hunter.pardoned && this.owns(hunter, 'pardon')) {
+        Object.assign(hunter, { hp: 2, pardoned: true, inv: 2 });
+        this.label(hunter.x, hunter.y - 50, 'PARDONED', '#ffd15c');
+      }
       if (this.bossOwns('drain') && !this.boss.dead) {
         this.boss.hp = Math.min(this.boss.maxhp, this.boss.hp + MATCH.drain);
         this.label(this.boss.x, this.boss.y - 70, '+' + MATCH.drain, '#ff9db4');
@@ -531,6 +540,7 @@
       if (this.mode === 'tutorial' && e.training) {
         if (source === 'landing') n = Math.min(n, Math.max(0, e.hp - 1));else if (e.broken <= 0) return;
       }
+      if (this.duel && this.hunters().some(h => this.owns(h, 'sweep'))) n *= 2;
       e.hp -= n;
       e.flash = .1;
       if (this.mode === 'tutorial' && e.training && e.broken > 0 && source === 'melee') {
@@ -587,6 +597,8 @@
         this.label(e.x, e.y - e.r - 30, e.type === 'shield' ? `SHIELD BROKEN: ${a.landing.shieldBreak}s` : e.type === 'boss' ? this.bossOwns('armor') ? 'IMMUNE' : 'BOSS STAGGERED' : 'STUNNED');
       }
       if (!hit) this.label(p.x, p.y - 35, 'LANDING PULSE');
+      if (this.duel && has('rush')) this.rush(p, MATCH.rushTime);
+      if (p.who) this.specialLanding(p, VoidCast.find(p.who).hunter.landing);
       p.jumpOrigin = null;
       return hit;
     }
@@ -637,6 +649,101 @@
     updateMelee(dt, aim) {
       return this.weapon.update(this, dt, aim);
     }
+    // --- Playable politicians (see characters.js) ---
+    bossKit() {
+      return (VoidCast.find(this.boss?.who) || VoidCast.find(VoidCast.DEFAULTS.boss)).boss;
+    }
+    // The Boss player's three skills, in button order.
+    bossSkills() {
+      const kit = this.bossKit();
+      return ['volley', 'strike', 'slam'].map(slot => ({ slot, name: kit[slot].name, short: kit[slot].short || kit[slot].name.toUpperCase(), cooldown: this.skillCooldown(slot) }));
+    }
+    onFloor(x, y) {
+      return x > ARENA.left && x < ARENA.right && y > ARENA.top && y < ARENA.bottom;
+    }
+    push(body, angle, distance) {
+      moveBody(this.room, body, Math.cos(angle) * distance, Math.sin(angle) * distance);
+    }
+    knock(enemy, from, distance) {
+      if (enemy.hp <= 0 || enemy.type === 'boss' && (this.bossOwns('armor') || this.bossSlam?.phase === 'wave')) return;
+      this.push(enemy, Math.atan2(enemy.y - from.y, enemy.x - from.x), distance);
+    }
+    // One skill's wait after use.
+    skillCooldown(slot) {
+      const cooldown = this.bossKit()[slot].cooldown * (this.duel ? MATCH.bossTempo[this.hunters().filter(h => !h.gone).length] : 1);
+      return this.bossOwns('rage') && this.boss.hp < this.boss.maxhp / 2 ? cooldown * MATCH.rageSpeed : cooldown;
+    }
+    rush(hunter, seconds) {
+      hunter.rush = Math.max(hunter.rush || 0, seconds);
+    }
+    // Must follow the hit, because it moves the target.
+    toss(origin, { attack, third: extra }) {
+      const e = this.targets().filter(e => dist(e, origin) < attack.range + e.r).sort((a, b) => dist(a, origin) - dist(b, origin))[0];
+      if (e) this.knock(e, { x: e.x * 2 - origin.x, y: e.y * 2 - origin.y }, extra.distance + dist(e, origin));
+    }
+    // What a politician's attack does beyond the swing itself.
+    special(origin, { attack, third: extra }, third, clone) {
+      if (!clone && this.owns(origin, 'veto')) this.room.bullets = this.room.bullets.filter(b => dist(b, origin) > MATCH.vetoReach || Math.cos(Math.atan2(b.y - origin.y, b.x - origin.x) - origin.face) < 0);
+      const launch = (angle, more) => this.room.shots.push({
+        x: origin.x + Math.cos(angle) * 26, y: origin.y + Math.sin(angle) * 26, vx: Math.cos(angle) * more.speed, vy: Math.sin(angle) * more.speed,
+        r: 7, bounce: 0, pierce: 1, visited: [], ...more
+      });
+      if (attack.kind === 'throw') {
+        const big = third && extra.kind === 'big' ? extra : {}, { shot: kind, damage, speed, life, turn = 0, blast = 0 } = { ...attack, ...big, kind: attack.kind };
+        for (const side of third && extra.kind === 'twin' ? [-.35, .35] : [0])
+          launch(origin.face + side, { kind, damage, speed, life, turn, blast, slow: third && extra.kind === 'freeze' ? extra.slow : 0 });
+      } else if (third && extra.kind === 'check' && !clone) launch(origin.face, { kind: 'echo', damage: extra.damage, speed: extra.speed, life: extra.life });
+    }
+    // Runs after the shared landing rules.
+    specialLanding(p, kit) {
+      if (kit.kind === 'daze') {
+        // Only when this landing staggered the Boss, not while it resists.
+        const b = this.boss;
+        if (b && !b.dead && b.stun === PLAYER_ABILITIES.landing.bossStagger && dist(b, p) < PLAYER_ABILITIES.landing.radius + b.r) b.stun = kit.stun;
+      } else if (kit.kind === 'shield') {
+        this.effect(p.x, p.y, kit.radius, '#9cc0ff');
+        for (const h of this.bodies()) if (dist(h, p) < kit.radius + h.r) h.inv = Math.max(h.inv, kit.protection);
+      } else if (kit.kind === 'stomp') {
+        this.effect(p.x, p.y, kit.radius, '#cfe6ff');
+        for (const e of this.targets()) if (dist(e, p) < kit.radius + e.r) this.damage(e, kit.damage, 'landing');
+      } else if (kit.kind === 'rush') {
+        this.effect(p.x, p.y, kit.radius, '#ffd15c');
+        for (const h of this.bodies()) if (dist(h, p) < kit.radius + h.r) this.rush(h, kit.duration);
+      } else if (kit.kind === 'firewall') {
+        this.effect(p.x, p.y, kit.radius, '#ff8a5c');
+        this.room.bullets = this.room.bullets.filter(b => dist(b, p) > kit.radius);
+      } else if (kit.kind === 'airstrike') this.hazard(p.x, p.y, kit.radius, kit.delay, 'missile', { ally: kit.damage });
+    }
+    callGuard(at) {
+      const guard = this.spawnMob('chaser', this.room, at);
+      Object.assign(guard, { hp: MATCH.guardHealth, maxhp: MATCH.guardHealth, speed: MATCH.guardSpeed });
+      this.effect(guard.x, guard.y, 30, '#ffd15c');
+    }
+    // Oil Spill: a moving Boss leaves puddles behind.
+    spillOil(dt) {
+      const b = this.boss;
+      if (!this.bossOwns('oil') || b.dead) return;
+      b.oil ??= { t: MATCH.oilEvery, x: b.x, y: b.y };
+      if ((b.oil.t -= dt) > 0 || dist(b, b.oil) < 50) return;
+      this.room.puddles.push({ x: b.oil.x, y: b.oil.y, r: 38, life: 4.5 });
+      b.oil = { t: MATCH.oilEvery, x: b.x, y: b.y };
+    }
+    updateGuards(dt) {
+      for (const e of this.room.mobs) {
+        e.age += dt;
+        e.flash = Math.max(0, e.flash - dt);
+        e.broken = Math.max(0, e.broken - dt);
+        const slowed = this.updateStatus(e, dt);
+        if (e.hp <= 0) continue;
+        if (e.stun > 0) { e.stun = Math.max(0, e.stun - dt); continue; }
+        const prey = this.nearestHunter(e);
+        e.face = Math.atan2(prey.y - e.y, prey.x - e.x);
+        steer(this.room, e, prey, e.speed * (slowed ? MATCH.slowMove : 1), dt);
+        for (const other of this.room.mobs) if (other.id > e.id && dist(e, other) < e.r + other.r) this.push(other, Math.atan2(other.y - e.y, other.x - e.x + .01), 60 * dt);
+        if (dist(prey, e) < e.r + prey.r && prey.hp > 0 && prey.jump <= 0) this.hurt(prey);
+      }
+      this.reap();
+    }
     // Bouncing Checks in a match: a swing that also reaches further out.
     throwCheck(origin) {
       this.room.shots.push({
@@ -656,7 +763,9 @@
       ));
     }
     bullet(origin, a, speed = 175, r = 6, kind = 'bullet') {
-      this.room.bullets.push(VoidProjectile.bullet(origin, a, speed, r, kind));
+      const bullet = VoidProjectile.bullet(origin, a, speed, r, kind);
+      this.room.bullets.push(bullet);
+      return bullet;
     }
     settle(z) {
       if (z.kind !== 'settle') return;
@@ -776,6 +885,7 @@
           x: s.x,
           y: s.y
         };
+        if (s.turn) this.steerShot(s, dt);
         s.x += s.vx * dt;
         s.y += s.vy * dt;
         s.life -= dt;
@@ -786,6 +896,11 @@
             if (!blocked) {
               this.record(e, s.kind);
               this.damage(e, s.damage, s.kind);
+              if (s.slow) { e.slow = Math.max(e.slow, s.slow); this.label(e.x, e.y - e.r - 30, 'BRAIN FREEZE', '#bfe6ff'); }
+            }
+            if (s.blast) {
+              this.effect(s.x, s.y, s.blast, '#ffb17e');
+              for (const near of this.targets()) if (near !== e && dist(near, s) < s.blast + near.r) this.damage(near, s.damage, s.kind);
             }
             if (s.bounce > 0) {
               this.echo(e, s.visited, s.kind === 'clone' ? 'clone' : 'echo');
@@ -798,6 +913,13 @@
       }
       this.room.shots = this.room.shots.filter(s => s.life > 0 && s.x > ARENA.left && s.x < ARENA.right && s.y > ARENA.top && s.y < ARENA.bottom);
       VoidProjectile.tickBullets(this, dt, dist, ARENA);
+    }
+    steerShot(s, dt) {
+      const e = this.targets().sort((a, b) => dist(a, s) - dist(b, s))[0];
+      if (!e) return;
+      const a = Math.atan2(s.vy, s.vx), turn = clamp(angleDiff(Math.atan2(e.y - s.y, e.x - s.x), a), -s.turn * dt, s.turn * dt), speed = Math.hypot(s.vx, s.vy);
+      s.vx = Math.cos(a + turn) * speed;
+      s.vy = Math.sin(a + turn) * speed;
     }
     updateHazards(dt) {
       VoidProjectile.tickHazards(this, dt, dist);
@@ -823,6 +945,10 @@
     }
     reap() {
       const dead = this.room.mobs.filter(e => e.hp <= 0);
+      if (dead.length && this.duel && this.boss && !this.boss.dead && this.hunters().some(h => this.owns(h, 'sweep'))) for (const e of dead) {
+        this.effect(e.x, e.y, 60, '#ffb17e');
+        this.damage(this.boss, MATCH.sweep, 'shard');
+      }
       this.room.mobs = this.room.mobs.filter(e => e.hp > 0);
       for (const e of dead) {
         this.landingContacts.delete(e.id);
@@ -838,7 +964,7 @@
         c.t -= dt;
         if (c.life > 0 && c.t <= 0) {
           this.beginSwing(c, typeof aim === 'function' ? aim(c) : aim, true);
-          c.t = PLAYER_ABILITIES.melee.cycle;
+          c.t = (VoidCast.find(c.who)?.hunter.attack || PLAYER_ABILITIES.melee).cycle;
         }
       }
       this.room.clones = this.room.clones.filter(c => c.life > 0);
@@ -878,25 +1004,29 @@
     // A match: first side to win three rounds. Each round starts with a short
     // countdown and ends when the Boss or every Hunter is down. Between rounds each
     // player secretly drafts one upgrade, then all picks are shown together.
-    startDuel(hunters = 1) {
-      this.beginRound({ wins: { boss: 0, hunter: 0 }, round: 1, bossItems: [], hunters: Array.from({ length: hunters }, () => ({ items: [], gone: false })), side: null });
+    // `cast` names the politician in each seat: { boss, hunters: [first, second] }.
+    startDuel(hunters = 1, cast = {}) {
+      const { boss, hunter } = VoidCast.DEFAULTS;
+      this.beginRound({ wins: { boss: 0, hunter: 0 }, round: 1, bossItems: [], bossWho: VoidCast.valid(cast.boss, boss), hunters: Array.from({ length: hunters }, (_, i) => ({ who: VoidCast.valid(cast.hunters?.[i], hunter), items: [], gone: false })), side: null });
       return true;
     }
-    beginRound({ wins, round, bossItems, hunters, side }) {
+    beginRound({ wins, round, bossItems, bossWho = VoidCast.DEFAULTS.boss, hunters, side }) {
       this.newRun();
       this.startBossPractice();
-      this.duel = { countdown: 3, winner: null, champion: null, phase: 'fight', timer: 0, wins, round, target: VoidMatch.TARGET, bossItems, reveal: [], picked: [], side };
-      if (hunters.length === 2) {
-        this.partner = ActorState.player(PLAYER_ABILITIES, { x: this.player.x, y: ARENA.centerY + 70 });
-        this.player.y = ARENA.centerY - 70;
-        this.partner.inv = 0;
-      }
+      this.duel = { countdown: 3, winner: null, champion: null, phase: 'fight', timer: 0, wins, round, target: VoidMatch.TARGET, bossItems, bossWho, reveal: [], picked: [], side };
+      const gap = hunters.length === 2 ? 140 : 120, line = slot => ARENA.centerY + (slot - (hunters.length - 1) / 2) * gap;
+      this.partners = hunters.slice(1).map((_, i) => ActorState.player(PLAYER_ABILITIES, { x: this.player.x, y: line(i + 1) }));
+      this.partners.forEach(p => p.inv = 0);
+      this.player.y = line(0);
       this.hunters().forEach((hunter, slot) => {
-        Object.assign(hunter, { slot, ...hunters[slot] });
+        Object.assign(hunter, { slot, who: VoidCast.DEFAULTS.hunter, combo: 0, rush: 0, pardoned: false, ...hunters[slot] });
+        const { hearts, speed } = VoidCast.find(hunter.who).hunter;
+        Object.assign(hunter, { hp: hearts, maxhp: hearts, speed });
         if (hunter.gone) hunter.hp = 0;
       });
-      const active = this.bodies().length || 1;
-      this.boss.hp = this.boss.maxhp = Math.round(this.boss.maxhp * (MATCH.bossHealth[active] + MATCH.bossGrowth[active] * (round - 1)));
+      const active = this.bodies().length || 1, kit = VoidCast.find(bossWho);
+      Object.assign(this.boss, { who: bossWho, name: kit.name.toUpperCase(), speed: kit.boss.speed });
+      this.boss.hp = this.boss.maxhp = Math.round(this.boss.maxhp * kit.boss.health * (MATCH.bossHealth[active] + MATCH.bossGrowth[active] * (round - 1)));
       if (this.bossOwns('haste')) this.boss.speed *= MATCH.hasteSpeed;
       this.messageTime = 0;
     }
@@ -917,8 +1047,9 @@
     }
     beginDraft() {
       const offers = {}, random = () => this.random();
+      const guards = this.bossKit().strike.kind === 'guards' || this.bossOwns('agents');
       offers.boss = VoidMatch.offer('boss', this.duel.bossItems, this.opposing('boss'), random);
-      for (const hunter of this.hunters()) if (!hunter.gone) offers[hunter.slot] = VoidMatch.offer('hunter', hunter.items, this.opposing(hunter.slot), random);
+      for (const hunter of this.hunters()) if (!hunter.gone) offers[hunter.slot] = VoidMatch.offer('hunter', hunter.items, this.opposing(hunter.slot), random, guards);
       // Kept outside `duel` because that is sent to every device.
       this.draft = { offers, picks: {} };
       Object.assign(this.duel, { phase: 'draft', timer: MATCH.draftTime, picked: [] });
@@ -950,8 +1081,8 @@
       else if (duel.phase === 'draft') {
         for (const who of Object.keys(this.draft.offers)) if (duel.phase === 'draft') this.choose(who === 'boss' ? who : Number(who), Math.floor(this.random() * 3));
       } else if (duel.phase === 'reveal') this.beginRound({
-        wins: duel.wins, round: duel.round + 1, bossItems: duel.bossItems, side: duel.side,
-        hunters: this.hunters().map(({ items, gone }) => ({ items, gone }))
+        wins: duel.wins, round: duel.round + 1, bossItems: duel.bossItems, bossWho: duel.bossWho, side: duel.side,
+        hunters: this.hunters().map(({ who, items, gone }) => ({ who, items, gone }))
       });
     }
     stepDuel(dt, input, hunterInput) {
@@ -973,7 +1104,7 @@
       duel.wins[duel.winner]++;
       if (duel.wins[duel.winner] >= duel.target) duel.champion = duel.winner;
       Object.assign(duel, { phase: 'over', timer: MATCH.roundEnd });
-      this.say((duel.winner === 'boss' ? 'THE BOSS WINS ROUND ' : this.partner ? 'THE HUNTERS WIN ROUND ' : 'THE HUNTER WINS ROUND ') + duel.round, 4);
+      this.say((duel.winner === 'boss' ? 'THE BOSS WINS ROUND ' : this.partners.length ? 'THE HUNTERS WIN ROUND ' : 'THE HUNTER WINS ROUND ') + duel.round, 4);
     }
     startBossPractice() {
       this.chapter = 3;
@@ -1011,29 +1142,24 @@
     // during the windup to cancel it.
     practiceBossSlam() {
       if (!this.bossCanAct() || this.boss.stun > 0 || this.practiceCooldowns.slam > 0) return false;
-      this.bossSlam = { phase: 'windup', x: this.boss.x, y: this.boss.y, t: VoidBossSkills.SLAM.windup, r: 0, hits: [], again: this.bossOwns('quake') };
-      this.practiceCooldowns.slam = VoidBossSkills.SLAM.cooldown;
+      const rules = this.bossKit().slam;
+      VoidBossSkills.beginSlam(this, this.boss, rules, this.nearestHunter(this.boss));
+      this.practiceCooldowns.slam = this.skillCooldown('slam');
       return true;
     }
     practiceBossVolley() {
       if (!this.bossCanAct() || this.practiceCooldowns.volley > 0) return false;
-      VoidBossSkills.practiceVolley(this, this.boss);
-      this.practiceCooldowns.volley = 1.5;
+      const rules = this.bossKit().volley;
+      VoidBossSkills.volley(this, this.boss, rules, this.nearestHunter(this.boss));
+      this.practiceCooldowns.volley = this.skillCooldown('volley');
       return true;
     }
     practiceBossStrike() {
       if (!this.bossCanAct() || this.practiceCooldowns.strike > 0) return false;
-      const nearest = this.nearestHunter(this.boss);
-      if (!this.bossOwns('barrage')) VoidBossSkills.practiceStrike(this, this.boss, nearest);
-      else {
-        const marks = this.bodies().map(h => ({ x: h.x, y: h.y }));
-        while (marks.length < 3) {
-          const a = this.rand(0, TAU);
-          marks.push({ x: nearest.x + Math.cos(a) * 100, y: nearest.y + Math.sin(a) * 100 });
-        }
-        for (const mark of marks) VoidBossSkills.practiceStrike(this, this.boss, mark);
-      }
-      this.practiceCooldowns.strike = 3.8;
+      const rules = this.bossKit().strike;
+      if (rules.kind === 'guards' && this.room.mobs.length >= rules.cap) return false;
+      VoidBossSkills.strike(this, this.boss, rules, this.nearestHunter(this.boss));
+      this.practiceCooldowns.strike = this.skillCooldown('strike');
       return true;
     }
     // Movement and jump only. The host runs this for the online Hunter, and the
@@ -1042,9 +1168,11 @@
       const hunter = this.player, wasJump = hunter.jump > 0;
       hunter.jumpCd = Math.max(0, hunter.jumpCd - dt);
       hunter.jump = Math.max(0, hunter.jump - dt);
+      if (hunter.rush > 0) hunter.rush = Math.max(0, hunter.rush - dt);
       if (input.jumpPressed) this.jump();
       const mx = input.mx || 0, my = input.my || 0, n = Math.max(1, Math.hypot(mx, my)),
-        speed = hunter.speed * (hunter.jump > 0 ? PLAYER_ABILITIES.jump.speedMultiplier : 1);
+        stuck = hunter.jump <= 0 && this.room.puddles.some(pool => dist(pool, hunter) < pool.r),
+        speed = hunter.speed * (hunter.rush > 0 ? MATCH.rushSpeed : 1) * (hunter.jump > 0 ? PLAYER_ABILITIES.jump.speedMultiplier : stuck ? MATCH.puddleSpeed : 1);
       moveBody(this.room, hunter, mx / n * speed * dt, my / n * speed * dt);
       if (Number.isFinite(input.aimAngle)) hunter.face = input.aimAngle;
       return wasJump && hunter.jump === 0;
@@ -1072,12 +1200,12 @@
         if (this.moveOnlineHunter(dt, input)) this.land();
         // Here and not in jump(), which a Hunter's device repeats while predicting.
         if (grounded && hunter.jump > 0 && this.owns(hunter, 'clone')) this.room.clones.push({
-          x: hunter.x, y: hunter.y, r: hunter.r, life: PLAYER_ABILITIES.items.cloneDuration, t: 0, face: hunter.face, slot: hunter.slot
+          x: hunter.x, y: hunter.y, r: hunter.r, life: PLAYER_ABILITIES.items.cloneDuration, t: 0, face: hunter.face, slot: hunter.slot, who: hunter.who
         });
         if (input.attackPressed) this.practiceHunterAttackQueued = true;
         if ((input.attack || this.practiceHunterAttackQueued) && hunter.attackCd <= 0) {
           this.beginSwing(hunter, this.aimFor({ aimAngle: hunter.face }));
-          hunter.attackCd = PLAYER_ABILITIES.melee.cycle;
+          hunter.attackCd = (VoidCast.find(hunter.who)?.hunter.attack || PLAYER_ABILITIES.melee).cycle;
           this.practiceHunterAttackQueued = false;
         }
         return;
@@ -1159,7 +1287,7 @@
         if (this.duel) this.updateStatus(boss, dt);
         const facing = this.nearestHunter(boss);
         boss.face = Math.atan2(facing.y - boss.y, facing.x - boss.x);
-        if (boss.stun <= 0 && this.bossSlam?.phase !== 'windup') {
+        if (boss.stun <= 0 && this.bossSlam?.phase !== 'windup' && this.bossSlam?.kind !== 'charge') {
           const mx = input.mx || 0, my = input.my || 0, n = Math.max(1, Math.hypot(mx, my));
           const speed = boss.speed * (this.duel && boss.slow > 0 ? MATCH.slowMove : 1);
           moveBody(this.room, boss, mx / n * speed * dt, my / n * speed * dt);
@@ -1167,11 +1295,13 @@
         }
       }
       this.updatePracticeHunter(dt, inputs[0]);
-      if (this.partner) this.asPartner(() => this.updatePracticeHunter(dt, inputs[1] || {}));
+      this.partners.forEach((_, i) => this.asPartner(i, () => this.updatePracticeHunter(dt, inputs[i + 1] || {})));
       VoidBossSkills.tickSlam(this, dt, dist);
       this.updateMelee(dt, inputs[0] ? origin => this.aimFor({ aimAngle: origin.face }, origin) : { x: this.boss.x, y: this.boss.y });
       if (this.duel) {
         this.updateFields(dt);
+        this.updateGuards(dt);
+        this.spillOil(dt);
         this.updateClones(dt, clone => this.aimFor({ aimAngle: this.hunters()[clone.slot].face }, clone));
       }
       this.updateProjectiles(dt);

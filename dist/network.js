@@ -1,18 +1,19 @@
 'use strict';
 
-// Online match, one Boss against one or two Hunters. The Boss host runs Arena;
+// Online match, one Boss against up to three Hunters. The Boss host runs Arena,
+// and the computer plays any seat nobody took.
 // Hunters send commands and receive authoritative snapshots over VoidTransport.
 const VoidNetwork = (() => {
-  const VERSION = 5;
+  const VERSION = 6;
   function copy(value) { return JSON.parse(JSON.stringify(value)); }
   function snapshot(game) {
     const room = copy({ ...game.room, melee: [], swings: [] });
-    const swingOrigin = value => value === game.player ? 'player' : value && value === game.partner ? 'partner' : value === game.boss ? 'boss' : null;
+    const swingOrigin = value => value === game.boss ? 'boss' : game.hunters().includes(value) ? game.hunters().indexOf(value) : null;
     room.melee = game.room.melee.map(({ origin, ...s }) => ({ ...s, originKey: swingOrigin(origin) }));
     room.swings = game.room.swings.map(({ origin, ...s }) => origin ? { ...s, originKey: swingOrigin(origin) } : { ...s });
     return {
       v: VERSION, mode: game.mode, chapter: game.chapter, score: game.score,
-      time: game.time, player: copy(game.player), partner: copy(game.partner), boss: copy(game.boss), arena: room,
+      time: game.time, hunters: copy(game.hunters()), boss: copy(game.boss), arena: room,
       waveTotal: game.waveTotal, spawned: game.spawned, spawnTimer: game.spawnTimer,
       duel: copy(game.duel), bossSlam: copy(game.bossSlam), practiceCooldowns: copy(game.practiceCooldowns), practiceHunterRespawn: game.practiceHunterRespawn,
       practiceHunterAttackQueued: game.practiceHunterAttackQueued,
@@ -22,17 +23,14 @@ const VoidNetwork = (() => {
   // On a Hunter's device `player` is always the Hunter it controls, so the camera,
   // hearts and controls need no special case. `you` is this device's slot.
   function applySnapshot(game, state, you = 0) {
-    if (!state || state.v !== VERSION || state.mode !== 'bossPractice' || !state.player || !state.boss || !state.arena) return false;
-    const { v, arena, ...rest } = state;
-    if (you === 1 && rest.partner) [rest.player, rest.partner] = [rest.partner, rest.player];
-    Object.assign(game, copy(rest));
+    if (!state || state.v !== VERSION || state.mode !== 'bossPractice' || !state.hunters?.[you] || !state.boss || !state.arena) return false;
+    const { v, arena, hunters: sent, ...rest } = state, hunters = copy(sent);
+    Object.assign(game, copy(rest), { player: hunters[you], partners: hunters.filter((_, slot) => slot !== you) });
     // Keep the same arena object: a new one reads as a room change, which resets
     // the camera and drops held keys and fingers.
     Object.assign(game.arena, copy(state.arena));
-    const [player, partner] = you === 1 && game.partner ? [game.partner, game.player] : [game.player, game.partner],
-      actors = { player, partner, boss: game.boss };
     for (const key of ['melee', 'swings']) for (const value of game.arena[key] || []) {
-      if (value.originKey) value.origin = actors[value.originKey] || game.player;
+      if (value.originKey != null) value.origin = value.originKey === 'boss' ? game.boss : hunters[value.originKey] || game.player;
       delete value.originKey;
     }
     game.landingContacts = new Map();
@@ -49,19 +47,20 @@ const VoidNetwork = (() => {
     const code = String(value || '').toUpperCase().replace(/[^0-9A-Z]/g, '');
     return code.length === CODE_LENGTH && [...code].every(c => ALPHABET.includes(c)) ? code : null;
   }
-  const MAX_HUNTERS = 2;
-  function create({ game, onStatus = () => {}, onConnected = () => {}, onExit = () => {} }) {
+  const MAX_HUNTERS = 3;
+  // `crew` runs the computer players; `cast` is this device's chosen politician.
+  function create({ game, crew, cast = () => null, onStatus = () => {}, onConnected = () => {}, onExit = () => {} }) {
     // `connected` means the match is on. Before that, players gather in the lobby.
     let room = null, role = null, code = '', connected = false, quiet = false, joinTimer = null, lastPacketAt = 0,
       // Host: one entry per Hunter, in slot order while the match is on.
-      hunters = [], snapshotElapsed = 0, snapshotSeq = 0, outgoingEvents = [],
+      hunters = [], seats = 2, snapshotElapsed = 0, snapshotSeq = 0, outgoingEvents = [],
       // Hunter: the link to the host, waiting taps, and recent steps so its own
       // movement can be replayed on host state.
       hostLink = null, pendingAttack = false, pendingJump = false, attackWasHeld = false, lastInputSentAt = 0, inputSeq = 0, receivedSeq = -1,
       stepCount = 0, history = [], sentSteps = new Map(), lastSent = null, bossTarget = null, sinceSnapshot = 0,
       // Hunter: this player's own secret choices. Nobody else's are sent.
       draft = null;
-    const status = text => onStatus({ text, code, role, active: !!role, connected, hunters: hunters.length });
+    const status = text => onStatus({ text, code, role, active: !!role, connected, hunters: hunters.length, seats: Math.max(seats, hunters.length) });
     function reset() {
       const oldRoom = room;
       clearTimeout(joinTimer);
@@ -80,6 +79,7 @@ const VoidNetwork = (() => {
     }
     const valid = packet => !!packet && typeof packet === 'object' && packet.v === VERSION;
     function receiveInput(hunter, packet) {
+      if (valid(packet) && packet.t === 'who') { hunter.who = VoidCast.valid(packet.who, null); return; }
       if (valid(packet) && packet.t === 'pick' && connected && packet.round === game.duel?.round) {
         game.choose(hunters.indexOf(hunter), packet.index);
         return;
@@ -136,7 +136,7 @@ const VoidNetwork = (() => {
       for (const b of game.room.bullets) { b.x += b.vx * dt; b.y += b.vy * dt; }
     }
     function lobbyStatus() {
-      status(!hunters.length ? 'Waiting for your friends to join…' : '1 Hunter is here. Start now, or wait for one more.');
+      status(!hunters.length ? 'Waiting for your friends to join…' : (hunters.length === 1 ? '1 friend is here.' : hunters.length + ' friends are here.') + ' Start when everyone is ready.');
     }
     function admit(link) {
       if (connected || hunters.length >= MAX_HUNTERS) { link.close(); return; }
@@ -146,7 +146,7 @@ const VoidNetwork = (() => {
       hunters.push(hunter);
       link.onData = packet => receiveInput(hunter, packet);
       link.onClose = () => depart(hunter);
-      if (hunters.length === MAX_HUNTERS) start(); else lobbyStatus();
+      lobbyStatus();
     }
     function depart(hunter) {
       if (!hunters.includes(hunter) || hunter.gone) return;
@@ -157,8 +157,7 @@ const VoidNetwork = (() => {
       }
       hunter.gone = true;
       if (hunters.every(h => h.gone)) { shutdown('The other player disconnected.'); return; }
-      game.dropHunter(hunters.indexOf(hunter));
-      game.say('A Hunter left the match.', 3);
+      game.say('A Hunter left. The computer takes over.', 3);
     }
     // Host only: begins the match, or a rematch with whoever is still here.
     function start() {
@@ -172,7 +171,8 @@ const VoidNetwork = (() => {
         if (first) hunter.link.send({ t: 'start', v: VERSION });
       }
       status('');
-      onConnected(role, hunters.length);
+      crew.reset();
+      onConnected(role, Math.max(seats, hunters.length), hunters.map(h => h.who));
       return true;
     }
     function available() {
@@ -222,6 +222,7 @@ const VoidNetwork = (() => {
             if (packet.t === 'snapshot') receiveSnapshot(packet);
           };
           link.onClose = () => hostLink === link && shutdown(connected ? 'The other player disconnected.' : 'That room is full or closed.');
+          sendWho();
           status('You are in. Waiting for the host to start…');
         },
         onError(reason) {
@@ -238,13 +239,14 @@ const VoidNetwork = (() => {
         silent = performance.now() - heard > QUIET_AFTER;
       if (silent !== quiet) {
         quiet = silent;
-        status(quiet ? hunters.length > 1 ? 'Waiting for a Hunter…' : 'Waiting for the other player…' : '');
+        status(quiet ? hunters.filter(h => !h.gone).length > 1 ? 'Waiting for a Hunter…' : 'Waiting for the other player…' : '');
       }
       if (role !== 'boss') {
         if (lastSent) predict(dt);
         stepCount++;
         return;
       }
+      crew.draft(dt, game.hunters().map((_, slot) => slot).filter(bot));
       snapshotElapsed += dt;
       if (snapshotElapsed + 1e-9 < 1 / 30) return;
       snapshotElapsed = 0;
@@ -259,6 +261,16 @@ const VoidNetwork = (() => {
     function relay(events) {
       if (connected && role === 'boss') outgoingEvents.push(...events.filter(e => e !== 'jump'));
     }
+    const bot = slot => !hunters[slot] || hunters[slot].gone;
+    function sendWho() {
+      return role === 'hunter' && !!hostLink?.send({ t: 'who', v: VERSION, who: cast('hunter') });
+    }
+    // Host: Hunters in the match, at least one per friend. The computer plays the rest.
+    function setSeats(count) {
+      seats = clampSeats(count);
+      if (role === 'boss' && !connected && code) lobbyStatus();
+    }
+    const clampSeats = count => Math.max(1, Math.min(MAX_HUNTERS, count));
     function choose(index) {
       return connected && role === 'hunter' && hostLink.send({ t: 'pick', v: VERSION, round: game.duel?.round, index });
     }
@@ -283,9 +295,11 @@ const VoidNetwork = (() => {
       pendingAttack = pendingJump = false;
     }
     // Host: one input per Hunter for this step, in slot order.
-    function hunterInput() {
+    function hunterInput(dt) {
       if (!connected || role !== 'boss') return null;
-      return hunters.map(h => {
+      return game.hunters().map((_, slot) => {
+        if (bot(slot)) return crew.hunter(slot, dt);
+        const h = hunters[slot];
         const taps = { attackPressed: h.attackWaiting, jumpPressed: h.jumpWaiting };
         h.attackWaiting = h.jumpWaiting = false;
         if (h.usedSeq === h.receivedSeq) h.age++;
@@ -294,7 +308,7 @@ const VoidNetwork = (() => {
         return { mx: h.input.moveX, my: h.input.moveY, aimAngle: h.input.aimAngle, attack: h.input.attackHeld, ...taps };
       });
     }
-    return Object.freeze({ host, join, start, choose, tick, relay, requestJump, sendHunterInput, hunterInput, leave: () => shutdown(''),
+    return Object.freeze({ host, join, start, sendWho, setSeats, MAX_HUNTERS, choose, tick, relay, requestJump, sendHunterInput, hunterInput, leave: () => shutdown(''),
       get role() { return role; }, get draft() { return draft; }, get connected() { return connected; }, get isClient() { return role === 'hunter'; }, get isActive() { return !!role; } });
   }
   return Object.freeze({ create, snapshot, applySnapshot, roomCode, normalizeCode });

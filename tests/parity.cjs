@@ -19,7 +19,7 @@ const old = prior('core.js'),
 function make(source, chapter, boss, items) {
   const env = {};
   vm.createContext(env);
-  if (source === current) for (const module of ['weapon', 'pickup', 'actor-state', 'projectile', 'effects', 'boss-skills']) vm.runInContext(fs.readFileSync('dist/' + module + '.js', 'utf8'), env);
+  if (source === current) for (const module of ['weapon', 'pickup', 'actor-state', 'projectile', 'effects', 'characters', 'boss-skills']) vm.runInContext(fs.readFileSync('dist/' + module + '.js', 'utf8'), env);
   vm.runInContext(source, env);
   let seed = 811;
   const g = new env.VoidArena.Arena(() => {

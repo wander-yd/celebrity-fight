@@ -416,3 +416,31 @@ body .overlay {
   .debug-window .codex-nav button { padding:8px 4px; }
   .codex-content { padding:14px 12px 24px; }
 }
+
+/* Choosing a politician */
+#game-stage[data-screen="menu"] .overlay:has(.cast) { right:0; align-items:center; padding-inline:16px; background:#0f1a30f5; text-align:center; }
+#game-stage[data-screen="menu"] .overlay:has(.cast) > :first-child { margin-top:auto; }
+#game-stage[data-screen="menu"] .overlay:has(.cast) > :last-child { margin-bottom:auto; }
+.overlay:has(.cast) h2 { font-size:clamp(28px,4.6vw,44px); }
+.cast { display:grid; gap:12px; width:min(720px,100%); }
+.cast-cards { display:grid; grid-template-columns:repeat(6,minmax(0,1fr)); gap:8px; }
+.overlay .cast-card { display:grid; justify-items:center; gap:4px; min-width:0; min-height:0; margin:0; padding:8px 2px; border:3px solid transparent; border-radius:8px; background:var(--navy); color:var(--paper-dim); box-shadow:none; }
+.cast-card canvas { width:62px; height:62px; image-rendering:pixelated; }
+.cast-card b { font:700 15px/1.1 var(--text); }
+.overlay .cast-card[aria-pressed="true"] { border-color:var(--gold); background:#2b4478; color:var(--gold); }
+.cast-info { padding:12px 16px; border-radius:8px; background:var(--paper); color:#1b2540; text-align:left; }
+.cast-info h3 { margin:0; font:400 21px/1.15 var(--slab); }
+.overlay .cast-info p { margin:2px 0 6px; color:#a8232c; font-size:16px; font-weight:600; }
+.cast-info ul { margin:0; padding:0; list-style:none; font-size:16px; line-height:1.35; }
+.cast-info li + li { margin-top:3px; }
+.cast-seats, .cast-actions { display:flex; flex-wrap:wrap; justify-content:center; gap:10px; margin-top:12px; }
+.overlay .cast-seats .small, .overlay .cast-actions button { width:auto; min-width:0; min-height:44px; margin:0; padding:8px 14px; font-size:16px; }
+.cast-seats + .cast-actions { position:sticky; bottom:0; z-index:1; padding:8px 0; width:100%; background:#0f1a30f5; }
+.overlay .cast-actions .primary { min-width:150px; }
+@media (max-width:650px) { .cast-cards { grid-template-columns:repeat(3,minmax(0,1fr)); } }
+@media (max-height:480px) { .cast-card canvas { width:44px; height:44px; } .overlay:has(.cast) h2 { margin-bottom:8px; } }
+@media (orientation:portrait) {
+  /* Room for a second teammate's hearts. */
+  #game-stage:has(#partner-health[data-count="2"]:not([hidden])) .boss-panel { top:calc(max(10px,env(safe-area-inset-top)) + 98px); }
+  #game-stage:has(#partner-health[data-count="2"]:not([hidden])) :is(.arena-message,.arena-instruction) { top:190px; }
+}

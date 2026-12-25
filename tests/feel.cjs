@@ -127,7 +127,7 @@ test('playing the Boss shows seconds left on every skill, then marks it ready wi
   assert.equal(h.el('skill-bar').hidden, false);
   for (const id of ['skill-volley', 'skill-strike', 'skill-slam']) assert.equal(wait(id), '');
   h.run('game.practiceBossStrike();hud()');
-  assert.deepEqual([wait('skill-strike'), wait('jump'), wait('skill-volley')], ['3.8', '3.8', '']);
+  assert.deepEqual([wait('skill-strike'), wait('jump'), wait('skill-volley')], ['3.2', '3.2', '']);
   h.run('game.practiceCooldowns.strike=.01;hud()');
   assert.equal(wait('skill-strike'), '0.1', 'never shows zero while it is still cooling');
   h.run('game.practiceCooldowns.strike=0;hud();hud()');

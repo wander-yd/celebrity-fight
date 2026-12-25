@@ -3,11 +3,29 @@
 // Human-maintained release history. Dates use Asia/Kuala_Lumpur.
 // Current publication resolves by projectId + version; exact historical IDs are filled next release.
 const VoidReleases = Object.freeze({
-  "currentVersion": 53,
-  "displayVersion": "0.7.1",
+  "currentVersion": 54,
+  "displayVersion": "0.8.0",
   "projectId": "appgprj_6ad740f9f07081918e87fce2aa1f3a9f",
   "entries": [
     {
+      "version": 54,
+      "displayVersion": "0.8.0",
+      "date": "2026-12-25",
+      "type": "Characters",
+      "title": "Choose your politician, and fight one against three",
+      "changes": [
+        "Six politicians can be played as Hunter or as Boss: Trump, Biden, Xi, Khamenei, Putin and Kim. Each has its own attack, third attack and landing as a Hunter, and three skills of its own as a Boss.",
+        "A character page before every match against the computer, the same choice in the online room, and again on the result screen.",
+        "Boss skills now call bodyguards, build walls of blasts, lay mines, spill puddles and charge across the arena.",
+        "Matches can have one Boss against one, two or three Hunters. The computer plays every place that no person takes, online too, and takes over for a Hunter who leaves.",
+        "Eight more upgrades, for twenty in total.",
+        "Boss health and skill speed follow the number of Hunters. Numbers were tuned with computer players only.",
+        "Online rooms need both players on this build. Campaign combat is unchanged."
+      ],
+      "verification": "Automated regressions, computer against computer matches and three emulated browsers passed. Real phones and balance between people still need a check."
+    },
+    {
+      "commitSha": "81e01e494cbf403d33414b1756bcb861768e066e",
       "version": 53,
       "displayVersion": "0.7.1",
       "date": "2026-12-25",
