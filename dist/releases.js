@@ -3,11 +3,27 @@
 // Human-maintained release history. Dates use Asia/Kuala_Lumpur.
 // Current publication resolves by projectId + version; exact historical IDs are filled next release.
 const VoidReleases = Object.freeze({
-  "currentVersion": 54,
-  "displayVersion": "0.8.0",
+  "currentVersion": 55,
+  "displayVersion": "0.9.0",
   "projectId": "appgprj_6ad740f9f07081918e87fce2aa1f3a9f",
   "entries": [
     {
+      "version": 55,
+      "displayVersion": "0.9.0",
+      "date": "2026-12-25",
+      "type": "Campaign",
+      "title": "Two new levels: the ice base and the parade square",
+      "changes": [
+        "The campaign has five levels. Beating Khamenei now gives a health kit and an upgrade, and the run goes on.",
+        "Level 4 is a military base on the ice. Putin fires two rings at two speeds and lays mines that wait for you.",
+        "Level 5 is a parade square. Kim fires a fan and shots that follow you, and sends missiles in a line through you.",
+        "Both Bosses show a warning attack of their own at 68% and 35% health.",
+        "Levels 1 to 3 and matches are unchanged."
+      ],
+      "verification": "Automated regressions, a simple computer player on every level and an emulated browser passed. Difficulty for people still needs a playtest."
+    },
+    {
+      "commitSha": "324da35ba9e57d5e8164b888137927168a9da1b2",
       "version": 54,
       "displayVersion": "0.8.0",
       "date": "2026-12-25",

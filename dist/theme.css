@@ -444,3 +444,5 @@ body .overlay {
   #game-stage:has(#partner-health[data-count="2"]:not([hidden])) .boss-panel { top:calc(max(10px,env(safe-area-inset-top)) + 98px); }
   #game-stage:has(#partner-health[data-count="2"]:not([hidden])) :is(.arena-message,.arena-instruction) { top:190px; }
 }
+.codex-grid { grid-template-columns:repeat(auto-fit,minmax(min(280px,100%),1fr)); }
+.codex-cardhead h3 { font-size:18px; overflow-wrap:normal; }

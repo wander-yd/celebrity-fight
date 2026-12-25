@@ -37,7 +37,7 @@ const redraw = h => {
 test('every stage, Boss Practice and the main menu use the pixel artwork', () => {
   const h = start();
   // The floor and the enlarged figure layer.
-  for (const chapter of [1, 2, 3]) {
+  for (const chapter of [1, 2, 3, 4, 5]) {
     h.run(`game.debugJump(${chapter},true)`);
     assert.equal(redraw(h), 2, 'chapter ' + chapter);
   }
@@ -63,7 +63,7 @@ test('a browser that cannot create canvases still draws the fight', () => {
 });
 test('drawing fights, hits, jumps, strikes and deaths never changes combat state', () => {
   const state = 'JSON.stringify([game.player,game.boss,game.room,game.time,game.score])';
-  for (const chapter of [1, 2, 3]) {
+  for (const chapter of [1, 2, 3, 4, 5]) {
     const h = start();
     h.run(`game.debugJump(${chapter},true);game.spawnTimer=999;game.random=()=>.5;game.player.inv=0;for(const [type,x] of [['chaser',430],['shooter',250],['charger',300],['shield',450],['splitter',500],['turret',200]])game.spawnMob(type,game.room,{x,y:360});game.boss.grace=0;game.boss.cd=.2;game.hazard(400,300,60,1,'missile',{});game.room.fields.push({x:300,y:300,r:90,life:2,max:2,kind:'pull'});game.room.shots.push({x:300,y:300,vx:50,vy:0,life:1,r:6,damage:2,pierce:1,visited:[],kind:'shard'},{x:320,y:300,vx:50,vy:0,life:1,r:6,damage:2,pierce:1,visited:[],kind:'echo'});`);
     h.run('draw()');

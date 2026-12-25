@@ -296,7 +296,7 @@ function syncOverlay() {
     const win = game.mode === 'win';
     const { best, beaten } = recordBest(),
       stats = [['Score', game.score], ['Time', Math.floor(game.time) + 's'], ['Level', game.chapter + ' / ' + THEMES.length], [beaten ? 'New best!' : 'Best', best]];
-    show('<h2>' + (win ? 'Victory. <em>At what cost?</em>' : 'Dropped <em>the cash.</em>') + '</h2>' + (win ? '<p>All three Bosses are defeated.</p>' : '') + '<dl class="result-stats">' + stats.map(([name, value], i) => '<div' + (i === 3 && beaten ? ' class="result-best"' : '') + '><dt>' + name + '</dt><dd>' + value + '</dd></div>').join('') + '</dl><div class="menu-list"><button class="primary restart-button" id="again" aria-label="Restart run" title="Restart run">' + uiIcon('restart') + ' RESTART</button><button class="small" id="to-menu">MENU</button></div>');
+    show('<h2>' + (win ? 'Victory. <em>At what cost?</em>' : 'Dropped <em>the cash.</em>') + '</h2>' + (win ? '<p>All five Bosses are defeated.</p>' : '') + '<dl class="result-stats">' + stats.map(([name, value], i) => '<div' + (i === 3 && beaten ? ' class="result-best"' : '') + '><dt>' + name + '</dt><dd>' + value + '</dd></div>').join('') + '</dl><div class="menu-list"><button class="primary restart-button" id="again" aria-label="Restart run" title="Restart run">' + uiIcon('restart') + ' RESTART</button><button class="small" id="to-menu">MENU</button></div>');
     menuButton('to-menu', returnToMenu);
     button('again', () => game.newRun());
   }

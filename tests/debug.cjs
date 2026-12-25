@@ -41,7 +41,7 @@ test('debug navigation resets all combat state, preserves items and starts each 
     C
   } = fresh();
   g.items = ['clone', 'bounce'];
-  for (let chapter = 1; chapter <= 3; chapter++) for (const bossFight of [false, true]) {
+  for (let chapter = 1; chapter <= 5; chapter++) for (const bossFight of [false, true]) {
     g.room.mobs.push({
       hp: 1
     });
@@ -88,7 +88,7 @@ test('invalid debug destinations cannot change the current game', () => {
   const {
     g
   } = fresh();
-  for (const chapter of [0, 4, 1.5, NaN, Infinity, '2']) {
+  for (const chapter of [0, 6, 1.5, NaN, Infinity, '2']) {
     const room = g.room;
     assert.equal(g.debugJump(chapter, true), false);
     assert.equal(g.chapter, 1);
@@ -195,7 +195,7 @@ test('UI can start every wave and Boss, retain loadout and toggle the visible in
   assert.equal(h.run('game.debugInvincible'), true);
   assert.equal(h.el('health').textContent, '∞ HEARTS');
   assert.equal(h.el('debug-status').hidden, false);
-  for (let i = 0; i < 3; i++) for (const target of ['wave', 'boss']) {
+  for (let i = 0; i < 5; i++) for (const target of ['wave', 'boss']) {
     if (!h.run('debugPanel.isOpen()')) h.click('debug-open');
     h.run("game.items=['clone'];game.player.hp=1;");
     h.click('debug-tab-' + (target === 'wave' ? 'enemies' : 'bosses'));
@@ -267,8 +267,8 @@ test('guide shows all enemies, live stats, all six items, every supported synerg
   for (const name of ['Seizure Order', 'Final Settlement', 'Bouncing Checks', 'Crossfire', 'Landing Clause', 'Default Cascade']) assert.ok(html.includes(name));
   assert.ok(html.includes('SUPPORTED SYNERGIES'));
   h.click('debug-tab-bosses');
-  assert.equal(h.art.length, 10);
-  h.run("for(let chapter=1;chapter<=3;chapter++){const stats=VoidGuide.bossStats(chapter);assert.equal(stats.hp,VoidArena.THEMES[chapter-1].hp);assert.equal(stats.normal.shots,[6,15,10][chapter-1]);assert.equal(stats.enraged.shots,[6,15,14][chapter-1]);}");
+  assert.equal(h.art.length, 12);
+  h.run("for(let chapter=1;chapter<=5;chapter++){const stats=VoidGuide.bossStats(chapter);assert.equal(stats.hp,VoidArena.THEMES[chapter-1].hp);assert.equal(stats.normal.shots,[6,15,10,12,7][chapter-1]);assert.equal(stats.enraged.shots,[6,15,14,16,10][chapter-1]);}");
   assert.equal(h.run('JSON.stringify({time:game.time,player:game.player,chapter:game.chapter,room:game.room,score:game.score,items:game.items,mode:game.mode})'), initial);
   for (const entry of h.art) assert.ok(entry.calls.some(x => x[0] === 'fill'), 'thumbnail has no drawn shapes');
 });
@@ -354,8 +354,8 @@ test('guide and shipped UI stay English and new script assets are present', () =
   assert.ok(html.includes('aria-labelledby="debug-title"'));
   assert.ok(!html.includes('id="interact"'));
   assert.ok(!/E: SUPPLY|<kbd>E<|E to interact/.test(html));
-  assert.ok(html.includes('debug.js?v=54'));
-  assert.ok(html.indexOf('debug.js?v=54') < html.indexOf('game.js?v=54'));
+  assert.ok(html.includes('debug.js?v=55'));
+  assert.ok(html.indexOf('debug.js?v=55') < html.indexOf('game.js?v=55'));
 });
 test('in-arena HUD, cooldown ring and touch readiness agree; pause holds details and Q does nothing', () => {
   const h = harness();
@@ -425,7 +425,7 @@ test('Updates shows the loaded release and ordered rollback milestones without c
   const snapshot = h.run('JSON.stringify({mode:game.mode,time:game.time,player:game.player,room:game.room,items:game.items})');
   h.click('debug-tab-updates');
   const html = h.el('debug-body').innerHTML;
-  for (const value of ['LOADED VERSION', '<h3>0.8.0</h3>', 'Build 54', 'CURRENT', 'Boss Practice', 'Player stays visible after boss defeat', 'Landing-driven item builds', 'device playtest pending']) assert.ok(html.includes(value), value);
+  for (const value of ['LOADED VERSION', '<h3>0.9.0</h3>', 'Build 55', 'CURRENT', 'Boss Practice', 'Player stays visible after boss defeat', 'Landing-driven item builds', 'device playtest pending']) assert.ok(html.includes(value), value);
   assert.ok(html.indexOf('v31 ·') < html.indexOf('v30 ·'));
   assert.ok(!html.includes('appgver_'));
   assert.ok(!html.includes('debug-wave-'));
@@ -436,7 +436,7 @@ test('Updates shows the loaded release and ordered rollback milestones without c
   assert.ok(h.el('debug-wave-0'));
   h.click('debug-close');
   assert.equal(h.run('game.mode'), 'play');
-  const changed = fs.readFileSync('dist/releases.js', 'utf8').replace('"currentVersion": 54', '"currentVersion": 99');
+  const changed = fs.readFileSync('dist/releases.js', 'utf8').replace('"currentVersion": 55', '"currentVersion": 99');
   const oldTab = harness(undefined, {sources: {'releases.js': changed}});
   oldTab.click('debug-open');
   oldTab.unlock('voiddebug');

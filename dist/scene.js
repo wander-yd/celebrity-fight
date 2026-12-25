@@ -2,7 +2,7 @@
 
 // Menu artwork and Boss portraits. Reuses the in-game characters; reads no combat state.
 const VoidScene = (() => {
-  const RIVALS = ['biden', 'pooh', 'mojtaba'];
+  const RIVALS = ['biden', 'pooh', 'mojtaba', 'putin', 'kim'];
   const still = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
   function rays(width, height, x, y) {
     ctx.fillStyle = '#16233f';

@@ -48,13 +48,13 @@ test('single arena has no room-transition or boss-transit API', () => {
   assert.equal(g.world, undefined);
   assert.equal(g.enterRoom, undefined);
   assert.equal(g.updateBossTransit, undefined);
-  for (let i = 1; i <= 3; i++) {
+  for (let i = 1; i <= 5; i++) {
     g.chapter = i;
     g.setupChapter();
     assert.ok(g.room);
     assert.equal(g.room.name, 'ARENA');
     assert.equal(g.room.pickup, null);
-    assert.equal(g.waveTotal, [15, 21, 24][i - 1]);
+    assert.equal(g.waveTotal, [15, 21, 24, 26, 28][i - 1]);
   }
 });
 test('overhead hit waits for downswing, occurs once and captures mouse direction', () => {
@@ -490,9 +490,9 @@ test('pause freezes pending strike and all timers; restart clears attack and ite
   assert.equal(g.items.length, 0);
   assert.equal(g.soundWave, undefined);
 });
-test('full three-arena campaign requires clearing boss survivors, no room visits', () => {
+test('full five-arena campaign requires clearing boss survivors, no room visits', () => {
   const g = fresh();
-  for (let chapter = 1; chapter <= 3; chapter++) {
+  for (let chapter = 1; chapter <= 5; chapter++) {
     assert.equal(g.chapter, chapter);
     g.spawned = g.waveTotal;
     g.room.mobs = [];
@@ -507,7 +507,7 @@ test('full three-arena campaign requires clearing boss survivors, no room visits
     assert.equal(g.mode, 'play');
     g.room.mobs = [];
     g.finishIfClear();
-    if (chapter < 3) {
+    if (chapter < 5) {
       assert.equal(g.mode, 'reward');
       Object.assign(g.player, {
         x: g.room.pickup.x,
@@ -518,8 +518,8 @@ test('full three-arena campaign requires clearing boss survivors, no room visits
       g.takeOffer(0);
     } else assert.equal(g.mode, 'win');
   }
-  assert.equal(g.items.length, 2);
-  assert.equal(g.score, 3000);
+  assert.equal(g.items.length, 4);
+  assert.equal(g.score, 5000);
 });
 test('Boss entrance clears hostile leftovers and grants player entry safety', () => {
   const g = fresh();
@@ -568,6 +568,50 @@ test('live third-chapter threshold escalation still works without invincibility'
   g.damage(b, 60);
   assert.equal(b.phase, 2);
   assert.equal(g.room.hazards.length, 9);
+});
+test('Putin lays capped mines that wait for a grounded player, then warn before the blast', () => {
+  const g = fresh();
+  g.debugJump(4, true);
+  g.boss.grace = 0;
+  g.random = () => .5;
+  for (let i = 0; i < 12; i++) g.fireOriginalBoss(g.boss, 0);
+  const live = () => g.room.hazards.filter(h => h.kind === 'mine' && h.life > 0 && !h.done);
+  assert.ok(live().length > 0 && live().length <= 6, 'mines are capped');
+  g.room.hazards = live().slice(0, 1);
+  const mine = g.room.hazards[0];
+  g.player.inv = 0;
+  Object.assign(g.player, { x: mine.x, y: mine.y, jump: 1 });
+  g.updateHazards(1);
+  assert.ok(mine.mine, 'jumping over a mine is safe');
+  g.player.jump = 0;
+  g.updateHazards(.01);
+  assert.equal(mine.mine, null);
+  g.updateHazards(mine.max * .8);
+  assert.equal(g.player.hp, 6, 'the warning leaves time to step away');
+  g.updateHazards(mine.max * .3);
+  assert.equal(g.player.hp, 5);
+});
+test('Kim sends a warned missile line through the player, and both new Bosses escalate once per threshold', () => {
+  const g = fresh();
+  g.debugJump(5, true);
+  g.boss.grace = 0;
+  Object.assign(g.boss, { x: 300, y: 360 });
+  Object.assign(g.player, { x: 520, y: 360 });
+  g.fireOriginalBoss(g.boss, 0);
+  const line = g.room.hazards;
+  assert.ok(line.length >= 4 && line.every(h => h.kind === 'missile' && Math.abs(h.y - 360) < 1e-6 && h.max >= 1));
+  assert.ok(line.some(h => Math.abs(h.x - 520) < h.r), 'the line reaches the player');
+  for (const chapter of [4, 5]) {
+    g.debugJump(chapter, true);
+    g.boss.grace = 0;
+    g.damage(g.boss, g.boss.maxhp * .4);
+    const count = g.room.hazards.length;
+    assert.ok(count > 0, 'level ' + chapter);
+    g.damage(g.boss, 1);
+    assert.equal(g.room.hazards.length, count);
+    g.damage(g.boss, 9999);
+    assert.equal(g.room.hazards.length, count, 'a fatal hit starts nothing new');
+  }
 });
 test('Boss follows the chapter2 conveyor just like other grounded bodies', () => {
   const g = fresh();
@@ -741,7 +785,7 @@ test('health kits wait for survivors; the last Boss ends the run without a kit',
   g.room.mobs = [];
   g.finishIfClear();
   assert.equal(g.mode, 'reward');
-  g.debugJump(3, true);
+  g.debugJump(5, true);
   g.boss.grace = 0;
   g.damage(g.boss, 999);
   g.finishIfClear();

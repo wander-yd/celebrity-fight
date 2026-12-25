@@ -350,7 +350,7 @@ function drawBoss(overlayOnly = false) {
     ctx.shadowColor = '#fff1bb';
     ctx.shadowBlur = 18;
   }
-  if (!overlayOnly) person(b.x, b.y, ['biden', 'pooh', 'mojtaba'][game.chapter - 1], game.chapter === 2 ? 1.3 : 1.65);
+  if (!overlayOnly) person(b.x, b.y, ['biden', 'pooh', 'mojtaba', 'putin', 'kim'][game.chapter - 1], game.chapter === 2 ? 1.3 : 1.65);
   ctx.restore();
   if (b.grace > 0) text('GET READY', b.x, b.y - 90, 12, '#ffcc9f', 'center', true);
   if (b.slow > 0) text('↓ SLOWED', b.x, b.y + 55, 12, '#ffde8b', 'center');

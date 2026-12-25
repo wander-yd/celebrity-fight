@@ -176,8 +176,8 @@ No combat rules or tuning changed.
 
 ### Pixel artwork
 
-- `sprites.js`: hand-placed pixels for Donald, the three Bosses, every minion, projectiles and the health kit. The one-pixel outline is added automatically.
-- `stages.js`: one painted backdrop per chapter (debate stage, container port, desert launch site), painted once and kept.
+- `sprites.js`: hand-placed pixels for every politician, every minion, projectiles and the health kit. The one-pixel outline is added automatically.
+- `stages.js`: one painted backdrop per chapter (debate stage, container port, desert launch site, ice base, parade square), painted once and kept.
 - `art.js`: the shared pixel grid, motion, effects, main menu, Boss strip portraits and Guide pictures.
 
 Figures and effects are drawn on a small canvas and enlarged, with each art pixel covering a whole number of screen pixels so all pixels stay square and equal. Motion is derived from combat state while drawing and never writes back to it; reduced-motion settings turn off screen shake. Warned missile strikes show their exact blast radius, and belt arrows move at the speed the belt carries fighters. Browsers that cannot create canvases fall back to the plain figures in `render.js`.
@@ -189,6 +189,10 @@ Figures and effects are drawn on a small canvas and enlarged, with each art pixe
 `sound.js` builds every effect with Web Audio, without files. Sound starts off and the choice is stored under `void-arena-sound`.
 
 On a touch screen, Pause → MOVE TOUCH BUTTONS edits ATTACK and JUMP over the paused fight. It uses the same saved layout as the Guide's Controls page, separately for portrait and landscape. The Boss's SLAM button still finds its own place beside them.
+
+## Levels four and five (0.9.0 / Build55)
+
+The campaign ends after the last entry of `THEMES`. Levels four (Putin) and five (Kim) use the match skill kinds in `boss-skills.js` with their own numbers in `VoidBossSkills.CAMPAIGN`, so match balance never changes the campaign. `escalate` is their one-time attack at 68% and 35% health. Levels one to three stay under the historical parity test.
 
 ## Playable politicians and three Hunters (0.8.0 / Build54)
 

@@ -519,7 +519,7 @@ const VoidArt = (() => {
     oval('#1d1420c8', x, y, a, a); oval('#4b3550c0', x, y - 1, Math.max(1, a - 2), Math.max(1, a - 2)); oval('#8a6f9480', x - Math.round(a * .3), y - Math.round(a * .35), Math.round(a * .3), Math.max(1, Math.round(a * .12)));
   }
   function missile(h) {
-    if (['mine', 'poop', 'blast'].includes(h.kind) && (game.duel || h.mine)) return;
+    if (h.kind === 'mine' || ['poop', 'blast'].includes(h.kind) && game.duel) return;
     if (!h.done && h.t < .42) stamp('missile', missileArt, X(h.x), Y(h.y - h.t * 900));
   }
   function field(z) {
@@ -626,7 +626,7 @@ const VoidArt = (() => {
   const politician = (paint, width, height, who, side) => figure(paint, width, height, side === 'boss' ? ['boss' + who + '0rest', FIGURES[who].boss(0, 'rest'), 0, -1, true] : ['hero' + who + '0false', FIGURES[who].hunter(0, false), 0, -1], side === 'boss' ? 62 : 38);
   const portrait = (paint, width, height, chapter) => figure(paint, width, height, ['boss' + chapter + '0rest', bossArts[chapter - 1](0, 'rest'), 0, 3, true], 58);
   const card = (paint, width, height, kind) => {
-    const chapter = ['biden', 'pooh', 'mojtaba'].indexOf(kind) + 1;
+    const chapter = ['biden', 'pooh', 'mojtaba', 'putin', 'kim'].indexOf(kind) + 1;
     if (chapter) figure(paint, width, height, ['boss' + chapter + '0rest', bossArts[chapter - 1](0, 'rest'), 0, -1, true], 60);
     else if (kind === 'trump') figure(paint, width, height, ['hero0false', heroArt(0, false), 0, -2], 40);
     else figure(paint, width, height, [kind + '0', impArt(kind, 0), 0, -6], 40);

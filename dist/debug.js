@@ -42,6 +42,12 @@ const VoidGuide = (() => {
   }, {
     kind: 'mojtaba',
     attacks: 'Rotating bullet rings and a warned explosion at your position. Additional bombardments escalate at health thresholds. His bombs hurt you and minions, but not him.'
+  }, {
+    kind: 'putin',
+    attacks: 'Two bullet rings at once, one slow and one fast. Every second turn he lays mines that go off when you walk close; jump over them. At health thresholds a ring of mines lands around you.'
+  }, {
+    kind: 'kim',
+    attacks: 'A fan of shots plus slow ones that follow you. He takes turns between missiles that walk in a line from him through you and one missile on your position. At health thresholds the lines leave in several directions.'
   }];
   function bossStats(chapter) {
     const g = new VoidArena.Arena(() => .5);

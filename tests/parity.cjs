@@ -79,7 +79,9 @@ const serialize = g => JSON.stringify({
 });
 const a0 = make(old, 1, false, []),
   b0 = make(current, 1, false, []);
-for (const key of ['PLAYER_ABILITIES', 'TYPES', 'THEMES', 'WAVES']) assert.equal(JSON.stringify(a0.api[key]), JSON.stringify(b0.api[key]), key + ' config changed');
+for (const key of ['PLAYER_ABILITIES', 'TYPES']) assert.equal(JSON.stringify(a0.api[key]), JSON.stringify(b0.api[key]), key + ' config changed');
+// Levels four and five were added later; the first three stay as they were.
+for (const key of ['THEMES', 'WAVES']) assert.equal(JSON.stringify(a0.api[key]), JSON.stringify(b0.api[key].slice(0, 3)), key + ' config changed');
 assert.equal(JSON.stringify(a0.api.ITEMS), JSON.stringify(b0.api.UPGRADES), 'upgrade data changed');
 let count = 0;
 for (const chapter of [1, 2, 3]) for (const boss of [false, true]) for (const items of builds) {

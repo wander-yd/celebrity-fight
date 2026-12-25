@@ -72,7 +72,7 @@ test('Pause puts Resume before collapsed Controls and Build, with keyboard focus
 test('HUD keeps readable health and Boss health without a following jump caption', () => {
   const h = start();
   h.run('game.debugJump(2,true);game.boss.hp=77.5;game.player.hp=3;game.player.jumpCd=.75;hud()');
-  assert.equal(h.el('chapter-label').textContent, 'LEVEL 2 / 3');
+  assert.equal(h.el('chapter-label').textContent, 'LEVEL 2 / 5');
   assert.equal(h.el('health').textContent, '♥ ♥ ♥ ♡ ♡ ♡ ');
   assert.equal(h.el('boss-meter').hidden, false);
   assert.equal(h.el('boss-meter').getAttribute('aria-valuenow'), '50');

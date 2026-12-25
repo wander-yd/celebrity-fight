@@ -121,6 +121,22 @@
     grid: '#493946',
     accent: '#f4a487',
     hp: 190
+  }, {
+    name: 'VLADIMIR PUTIN',
+    boss: 'VLADIMIR PUTIN',
+    subtitle: 'THE COLD FRONT',
+    floor: '#3b4a66',
+    grid: '#51637f',
+    accent: '#b9d3e8',
+    hp: 220
+  }, {
+    name: 'KIM JONG UN',
+    boss: 'KIM JONG UN',
+    subtitle: 'THE GRAND PARADE',
+    floor: '#34504d',
+    grid: '#4a6a65',
+    accent: '#ffd15c',
+    hp: 255
   }];
   const WAVES = [{
     count: 15,
@@ -134,6 +150,14 @@
     count: 24,
     interval: 1.15 - .36,
     roster: ['shooter', 'turret', 'charger', 'splitter', 'shield', 'chaser']
+  }, {
+    count: 26,
+    interval: 1.15 - .48,
+    roster: ['shield', 'chaser', 'shooter', 'charger', 'turret', 'splitter']
+  }, {
+    count: 28,
+    interval: 1.15 - .6,
+    roster: ['chaser', 'shooter', 'shield', 'splitter', 'charger', 'turret', 'shooter', 'shield']
   }];
   const TYPES = {
     chaser: {
@@ -523,6 +547,7 @@
               ownerId: e.id
             });
           }
+          if (this.chapter > 3 && this.mode !== 'bossPractice') VoidBossSkills.escalate(this, e, this.chapter, phase);
           this.events.push('phase');
         }
         if (e.hp <= 0) {
@@ -1384,7 +1409,7 @@
         return;
       }
       if (this.boss?.dead && this.remaining() === 0) {
-        if (this.chapter === 3) this.mode = 'win';else this.beginReward();
+        if (this.chapter === THEMES.length) this.mode = 'win';else this.beginReward();
       }
     }
     makeOffer() {
