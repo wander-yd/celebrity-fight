@@ -208,6 +208,129 @@ const VoidStages = (() => {
     for (let x = -4; x < size; x += 11) { bag(x, t + 47); }
   }
 
-  const painters = [debate, port, launchSite];
+  // Chapter four: a military base on the ice.
+  function iceBase(view) {
+    const { g, size, x0, y0, x1, y1, cx, cy, box, oval } = view;
+    // Frozen sea around the pad: floes with dark leads between them.
+    box('#0f1f33', 0, 0, size, size);
+    for (let y = 4, row = 0; y < size + 10; y += 15, row++) for (let x = row * 23 % 41 - 20, i = 0; x < size + 20; x += 41, i++) {
+      const n = mod(i * 37 + row * 53, 11), w = 11 + n % 5 * 2, h = 4 + n % 3, at = y + n % 4;
+      if (n === 4) { oval('#1c3550', x, at, 6, 2); continue; }
+      oval('#1a314a', x, at + 2, w, h); oval('#264663', x, at, w, h); oval('#2f5472', x - 2, at - 1, w - 4, h - 2);
+      box('#4a7090', x - Math.floor(w / 2), at - h, w, 1);
+    }
+    plates(view, 24, ['#3b4a66', '#364460', '#465776', '#41516f', '#2b3750', '#51637f', '#2d3a54']);
+    // Runway paint and the landing circle.
+    const loop = (r, c, dash) => { for (let i = 0; i < r * 9; i++) if (!dash || Math.floor(i / dash) % 2) { const a = i / (r * 9) * TAU; box(c, Math.round(cx + Math.cos(a) * r), Math.round(cy + Math.sin(a) * r * .72)); } };
+    for (const r of [92, 91, 90]) loop(r, '#8297b3');
+    for (const r of [80, 79]) loop(r, '#5d7391', 30);
+    for (const side of [-1, 1]) { box('#6f86a4', cx + side * 18 - 3, cy - 20, 6, 40); box('#8297b3', cx + side * 18 - 3, cy - 20, 1, 40); }
+    box('#6f86a4', cx - 15, cy - 3, 30, 6); box('#8297b3', cx - 15, cy - 3, 30, 1);
+    // Snow blown across the plates, thickest at the edges.
+    scatter(15, view, (x, y, i) => {
+      const w = 8 + i % 4 * 4;
+      oval('#4f6280', x, y, w, 3); oval('#63779a', x - 1, y - 1, w - 4, 1);
+    });
+    for (let x = x0; x < x1; x += 9) { const h = 3 + mod(x * 5, 4); oval('#5f7595', x + 4, y0 + 1, 7, h); oval('#5f7595', x + 4, y1 - 2, 7, h - 1); }
+    for (let y = y0; y < y1; y += 9) { const w = 3 + mod(y * 5, 4); oval('#5f7595', x0 + 1, y + 4, w, 6); oval('#5f7595', x1 - 2, y + 4, w, 6); }
+    // Cracks in the ice under the pad.
+    for (const [a, b, turn] of [[-124, -60, 1], [104, 74, -1], [-70, 122, 1]]) for (let i = 0; i < 26; i++) {
+      const x = cx + a + i * turn, y = cy + b + Math.round(3 * Math.sin(i / 3) + i / 3);
+      box('#22304a', x, y, 1, 2); if (i % 7 === 3) for (let j = 1; j < 6; j++) box('#22304a', x + j * turn, y - j);
+    }
+    g.globalAlpha = .07; oval('#bfe6ff', cx, cy, 126, 86); g.globalAlpha = 1;
+    for (let i = 0; i < 120; i++) box(['#7d92b0', '#2b3750', '#a9bdd6'][i % 3], x0 + 4 + (i * 97 + 13) % (x1 - x0 - 8), y0 + 8 + (i * 61 + 7) % (y1 - y0 - 12), i % 3 ? 1 : 2, 1);
+    // Ice wall edge with icicles.
+    for (const x of [x0 - 6, x1]) { box('#6f8bab', x, y0, 6, y1 - y0 + 4); box('#b9d3e8', x === x1 ? x : x + 5, y0, 1, y1 - y0); box('#4b6687', x === x1 ? x + 4 : x, y0, 2, y1 - y0); box(INK, x === x1 ? x + 6 : x - 1, y0, 1, y1 - y0 + 14); }
+    box('#dcecf7', x0 - 6, y1, x1 - x0 + 12, 2); box('#8fadc8', x0 - 6, y1 + 2, x1 - x0 + 12, 3); box('#5d7b9c', x0 - 6, y1 + 5, x1 - x0 + 12, 7); box(INK, x0 - 7, y1 + 12, x1 - x0 + 14, 2);
+    for (let x = x0 - 4; x < x1 + 4; x += 6) { const h = 3 + mod(x * 7, 5); box('#b9d3e8', x, y1 + 5, 2, h); box('#dcecf7', x, y1 + 5, 1, h - 2); }
+    // Polar night with northern lights, radar domes and a snowy fence.
+    const t = y0 - 53, sky = ['#0d1530', '#142345', '#1b335a', '#274a70', '#3b6684', '#5a8799'];
+    box(sky[0], 0, 0, size, t + 12);
+    for (let i = 1; i < sky.length; i++) box(sky[i], 0, t - 16 + i * 8, size, 9);
+    for (let i = 0; i < 60; i++) box(i % 4 ? '#5d7398' : '#e6f2fb', i * 83 % size, i * 37 % Math.max(1, t + 6), 1, 1);
+    for (const [base, color, tall] of [[t - 4, '#5fe0b0', 17], [t + 4, '#7ab8f0', 12]]) for (let x = 0; x < size; x++) {
+      const y = base + Math.round(6 * Math.sin(x / 26 + base) + 3 * Math.sin(x / 11)), h = tall + Math.round(4 * Math.sin(x / 5));
+      g.globalAlpha = .16; box(color, x, y - h, 1, h); g.globalAlpha = .3; box(color, x, y - 5, 1, 5);
+    }
+    g.globalAlpha = 1;
+    for (let x = 0; x < size; x++) {
+      const far = Math.round(8 + 6 * Math.sin(x / 19) + 4 * Math.sin(x / 7)), near = Math.round(3 + 3 * Math.sin(x / 27 + 1));
+      box('#7796b0', x, t + 30 - far, 1, 3); box('#33506f', x, t + 33 - far, 1, 18 + far); box('#c7dbea', x, t + 38 - near, 1, 14 + near);
+    }
+    for (let i = 0, x = 6; x < size; i++, x += 23) if (i % 4 !== 1) {
+      const y = t + 38 - i * 7 % 5;
+      for (let j = 0; j < 4; j++) { box('#173247', x - 3 - j, y - 14 + j * 4, 7 + j * 2, 4); box('#d5e6f2', x - 2 - j, y - 14 + j * 4, 5 + j, 1); }
+      box('#2a2230', x, y + 2, 2, 3);
+    }
+    for (const at of [-126, 0, 126]) {
+      const x = cx + at;
+      oval(INK, x, t + 24, 17, 15); oval('#d8e4ee', x, t + 24, 16, 14); oval('#a9bfd2', x + 4, t + 27, 11, 10); oval('#d8e4ee', x - 2, t + 22, 12, 10); oval('#fff', x - 5, t + 17, 5, 3);
+      for (let i = -12; i <= 12; i += 6) box('#8da5bb', x + i, t + 14 + Math.abs(i) / 3, 1, 18);
+      box(INK, x - 18, t + 32, 37, 14); box('#5b6b82', x - 17, t + 33, 35, 12); box('#7f91a9', x - 17, t + 33, 35, 2); box('#dcecf7', x - 17, t + 32, 35, 1); box('#ffcf6b', x - 12, t + 37, 5, 4); box('#ffcf6b', x + 8, t + 37, 5, 4); box('#33425a', x - 3, t + 37, 7, 8);
+    }
+    for (const at of [-64, 64]) {
+      const x = cx + at;
+      box(INK, x - 4, t + 2, 9, 42); for (let i = 0; i < 9; i++) { box('#8393ab', x - 3, t + 6 + i * 4, 7, 1); box('#8393ab', x - 3 + i % 2 * 5, t + 7 + i * 4, 2, 3); }
+      box('#e8433f', x - 1, t, 3, 3); box(INK, x - 9, t + 8, 19, 5); box('#c33443', x - 8, t + 9, 17, 3); box('#fff', x - 8, t + 9, 17, 1);
+    }
+    box('#dcecf7', 0, t + 42, size, 5); box('#a9c4da', 0, t + 47, size, 5); box(INK, 0, t + 52, size, 1);
+    for (let x = 3; x < size; x += 14) { box('#47566e', x, t + 34, 2, 13); box('#dcecf7', x, t + 33, 2, 1); }
+    box('#6b7c94', 0, t + 37, size, 1); box('#6b7c94', 0, t + 42, size, 1);
+  }
+
+  // Chapter five: a parade square on a national day.
+  function paradeSquare(view) {
+    const { g, size, x0, y0, x1, y1, cx, cy, box, oval } = view;
+    // Rows of standing troops, dark enough never to read as enemies.
+    box('#101c22', 0, 0, size, size);
+    for (let y = y0 + 2, row = 0; y < size; y += 17, row++) for (let x = 2; x < size; x += 13) {
+      if (x > x0 - 14 && x < x1 + 4 && y < y1 + 18 || Math.floor(x / 13) % 7 === 6) continue;
+      box('#1d3130', x, y + 6, 9, 9); box('#263e3a', x + 1, y + 6, 2, 8); box('#3a3032', x + 2, y + 2, 5, 4); box('#22383a', x + 1, y, 7, 2); box('#5c2a30', x + 4, y + 1);
+    }
+    plates(view, 28, ['#34504d', '#2f4946', '#3f5d59', '#3a5652', '#233835', '#4a6a65', '#263c39']);
+    // Red carpet lanes and a star in the middle.
+    for (const side of [-1, 1]) { const x = cx + side * 112 - 9; box('#5b2a34', x, y0, 18, y1 - y0); box('#6d3540', x, y0, 18, 1); box('#927a48', x + 1, y0, 1, y1 - y0); box('#927a48', x + 16, y0, 1, y1 - y0); for (let y = y0 + 12; y < y1; y += 24) box('#4e232c', x + 3, y, 12, 1); }
+    const loop = (r, c) => { for (let i = 0; i < r * 9; i++) { const a = i / (r * 9) * TAU; box(c, Math.round(cx + Math.cos(a) * r), Math.round(cy + Math.sin(a) * r * .72)); } };
+    for (const [r, c] of [[92, '#a48a4c'], [91, '#a48a4c'], [87, '#4d6d68'], [70, '#4d6d68'], [69, '#4d6d68']]) loop(r, c);
+    for (let j = -44; j <= 44; j++) for (let i = -62; i <= 62; i++) {
+      const y = j / .72, a = Math.atan2(y, i) + Math.PI / 2, r = Math.hypot(i, y), part = Math.abs(mod(a + Math.PI / 5, TAU / 5) - Math.PI / 5);
+      // Straight edges of a five-pointed star, by angle.
+      const edge = 22 * Math.sin(Math.PI / 5) * 58 / (58 * Math.sin(part) + (22 * Math.sin(Math.PI / 5) * Math.cos(part) - 22 * Math.cos(Math.PI / 5) * Math.sin(part)));
+      if (r <= edge) box(r > edge - 3 ? '#8a5a48' : '#5e3239', cx + i, cy + j);
+    }
+    // Position marks for marching rows.
+    for (let y = y0 + 20; y < y1 - 8; y += 28) for (let x = x0 + 14; x < x1 - 8; x += 28) if (Math.hypot(x - cx, (y - cy) / .72) > 98 && Math.abs(Math.abs(x - cx) - 112) > 14) { box('#8f8a66', x - 1, y, 3, 1); box('#8f8a66', x, y - 1, 1, 3); }
+    g.globalAlpha = .07; oval('#ffe9a8', cx, cy, 126, 86); g.globalAlpha = 1;
+    for (let i = 0; i < 130; i++) box(['#a83445', '#b99750', '#8f9f98'][i % 3], x0 + 4 + (i * 97 + 13) % (x1 - x0 - 8), y0 + 8 + (i * 61 + 7) % (y1 - y0 - 12), i % 3 ? 1 : 2, 1);
+    // Stone kerb with a chain of gold studs.
+    for (const x of [x0 - 5, x1]) { box('#8d8872', x, y0, 5, y1 - y0 + 4); box('#bdb698', x === x1 ? x : x + 4, y0, 1, y1 - y0); box(INK, x === x1 ? x + 5 : x - 1, y0, 1, y1 - y0 + 14); }
+    box('#cfc8a8', x0 - 5, y1, x1 - x0 + 10, 2); box('#8d8872', x0 - 5, y1 + 2, x1 - x0 + 10, 4); box('#5f5c4e', x0 - 5, y1 + 6, x1 - x0 + 10, 7); box(INK, x0 - 6, y1 + 13, x1 - x0 + 12, 2);
+    for (let x = x0 + 3; x < x1; x += 14) { box('#c79a45', x, y1 + 8, 3, 3); box('#f2d080', x, y1 + 8); }
+    // Morning sky, a columned hall, red banners and parade missiles.
+    const t = y0 - 53, sky = ['#3a6c86', '#4f8596', '#6b9da3', '#8fb5ab', '#b9cbaa', '#e2d9a5'];
+    box(sky[0], 0, 0, size, t + 12);
+    for (let i = 1; i < sky.length; i++) box(sky[i], 0, t - 26 + i * 7, size, 8);
+    for (let i = 0; i < 9; i++) { const x = i * 71 % size, y = t - 22 + i * 13 % 20; oval('#cfe0d6', x, y, 11, 2); oval('#e9f0e2', x - 2, y - 1, 6, 1); }
+    box(INK, 0, t + 5, size, 40); box('#cdbf98', 0, t + 6, size, 38); box('#e8dcb6', 0, t + 6, size, 3); box('#a3946f', 0, t + 11, size, 1);
+    for (let x = 4; x < size; x += 15) { box('#75684f', x + 6, t + 13, 9, 27); box('#4a4236', x + 8, t + 17, 5, 8); box('#4a4236', x + 8, t + 29, 5, 8); box('#e8dcb6', x, t + 12, 5, 30); box('#fff4d2', x, t + 12, 1, 30); box('#a3946f', x + 4, t + 12, 1, 30); box('#e8dcb6', x - 1, t + 11, 7, 2); box('#e8dcb6', x - 1, t + 41, 7, 2); }
+    for (let i = 0; i < 16; i++) { box(INK, cx - 34 + i * 2, t + 5 - i, 69 - i * 4, 1); box('#b8453f', cx - 33 + i * 2, t + 6 - i, 67 - i * 4, 1); }
+    const star = (x, y) => [[0, 1], [0, 1], [3, 7], [2, 5], [1, 3], [2, 5]].forEach(([reach, wide], row) => { box('#ffd15c', x - reach, y - 3 + row, wide, 1); if (row === 5) { box('#c33443', x, y + 2); box('#ffd15c', x - 3, y + 3, 2, 1); box('#ffd15c', x + 2, y + 3, 2, 1); } });
+    star(cx, t);
+    for (const at of [-150, -75, 0, 75, 150]) {
+      const x = cx + at;
+      box(INK, x - 10, t + 9, 21, 31); box('#c33443', x - 9, t + 10, 19, 28); box('#e05a55', x - 9, t + 10, 2, 28); box('#8d2036', x + 7, t + 10, 3, 28); box('#ffd15c', x - 9, t + 36, 19, 2); star(x, t + 21);
+    }
+    for (const at of [-112, -37, 37, 112]) {
+      const x = cx + at;
+      box(INK, x - 18, t + 35, 37, 10); box('#4c6147', x - 17, t + 36, 35, 7); box('#6c8463', x - 17, t + 36, 35, 1); box('#344433', x + 9, t + 33, 8, 9); box('#9fd0d6', x + 12, t + 34, 4, 3);
+      for (const w of [-15, -7, 1, 11]) { box(INK, x + w, t + 41, 5, 5); box('#7b8078', x + w + 2, t + 43); }
+      box(INK, x - 19, t + 27, 29, 8); box('#e9ecf3', x - 18, t + 28, 24, 6); box('#fff', x - 18, t + 28, 24, 1); box('#aab2c8', x - 18, t + 33, 24, 1); box('#d93a3f', x + 6, t + 29, 4, 4); box('#d93a3f', x - 8, t + 28, 2, 6);
+    }
+    box('#8d8872', 0, t + 45, size, 2); box('#6f6b59', 0, t + 47, size, 5); box(INK, 0, t + 52, size, 1);
+    for (let x = 0; x < size; x += 18) box('#55523f', x, t + 47, 1, 5);
+  }
+
+  const painters = [debate, port, launchSite, iceBase, paradeSquare];
   return Object.freeze({ paint: (chapter, view) => painters[chapter - 1](view) });
 })();
