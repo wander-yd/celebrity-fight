@@ -6,6 +6,7 @@ const VoidArt = (() => {
   const TAU = Math.PI * 2, {
     INK, CREAM, IMP, heroArt, bossArts, impArt, fallenArt, plateSide, plateFront, poopArt, orbArt, coinArt, kitArt, missileArt
   } = VoidSprites;
+  const FIGURES = VoidSprites.figures;
   const supported = typeof document.createElement === 'function';
 
   // --- Pixel grid -----------------------------------------------------------
@@ -196,7 +197,7 @@ const VoidArt = (() => {
     pain = Math.max(0, pain - dt / .45);
     for (const m of actors.values()) m.seen = false;
     trackHero('hero', p, dt);
-    if (game.partner) trackHero('partner', game.partner, dt);
+    game.partners.forEach((mate, i) => trackHero('partner' + i, mate, dt));
     for (const e of game.room.mobs) {
       if (e.hp <= 0) continue;
       const m = track(e.id, e, dt);
@@ -234,7 +235,7 @@ const VoidArt = (() => {
     }
     for (const [key, m] of actors) if (!m.seen) {
       actors.delete(key);
-      if (key === 'hero' || key === 'partner') continue;
+      if (key === 'hero' || String(key).startsWith('partner')) continue;
       const a = Math.atan2(m.y - p.y, m.x - p.x), big = key === 'boss';
       if (!big && !IMP[m.type]) continue;
       impact(m.x, m.y, big ? 40 : 18, big);
@@ -279,33 +280,61 @@ const VoidArt = (() => {
   }
 
   // --- Figures --------------------------------------------------------------
-  function arm(x0, y0, x1, y1, second) {
-    const [cloth, lit] = second ? [WHITE['#2f4a80'], WHITE['#4365a8']] : ['#2f4a80', '#4365a8'];
+  // Sleeve, its lit edge, hand, and lit hand for each politician.
+  const SLEEVES = {
+    trump: ['#2f4a80', '#4365a8', '#ffa45f', '#ffbf82'], biden: ['#33507f', '#466aa3', '#ecc7aa', '#f8dcc4'], xi: ['#d2343a', '#ee5c55', '#f2bb45', '#ffdf86'],
+    khamenei: ['#3d3a4c', '#646078', '#d9a87f', '#efc7a2'], putin: ['#e9edf2', '#ffffff', '#efc29d', '#ffdcbc'], kim: ['#34343f', '#50505e', '#f0bf97', '#ffd9b8']
+  };
+  // What a Hunter holds, drawn at the hand and pointing along `angle`.
+  function held(who, x, y, angle, swing) {
+    const c = Math.cos(angle), s = Math.sin(angle), bar = (from, to, wide, color, edge = INK) => {
+      for (const [grow, paint] of [[1, edge], [0, color]]) for (let i = from - grow; i <= to + grow; i++)
+        box(paint, Math.round(x + c * i - wide / 2) - grow, Math.round(y + s * i - wide / 2) - grow, wide + grow * 2, wide + grow * 2);
+    };
+    if (who === 'trump') bundle(x, y, angle);
+    else if (who === 'xi') {
+      const reach = Math.round((swing ? 112 : 58) / cell);
+      bar(-8, reach, 2, '#b9762f');
+      bar(reach - 5, reach, 4, '#e8b54a');
+    } else if (who === 'biden') {
+      box(INK, x - 4, y - 14, 9, 9); box('#ffd9e6', x - 3, y - 13, 7, 7); box('#ffffff', x - 2, y - 13, 3, 2);
+      box(INK, x - 3, y - 7, 7, 7); box('#d79a4b', x - 2, y - 7, 5, 4); box('#d79a4b', x - 1, y - 3, 3, 2);
+    } else if (who === 'khamenei') {
+      box(INK, x - 4, y - 10, 9, 10); box('#c3cad8', x - 3, y - 9, 7, 8); box('#d93a3f', x - 1, y - 7, 3, 3); box('#8d95ab', x + 3, y - 13, 1, 4);
+    } else if (who === 'kim') {
+      bar(-6, 15, 5, '#6d7a52');
+      bar(12, 15, 7, '#46503a');
+    }
+  }
+  function arm(x0, y0, x1, y1, [cloth, lit], cuff) {
     const n = Math.max(1, Math.ceil(Math.hypot(x1 - x0, y1 - y0))), at = i => [Math.round(x0 + (x1 - x0) * i / n), Math.round(y0 + (y1 - y0) * i / n)];
     for (let i = 0; i <= n; i++) { const [x, y] = at(i); box(INK, x - 2, y - 3, 4, 6); box(INK, x - 3, y - 2, 6, 4); }
     for (let i = 0; i <= n; i++) { const [x, y] = at(i); box(cloth, x - 2, y - 2, 4, 4); }
     for (let i = 0; i <= n; i++) { const [x, y] = at(i); box(lit, x - 2, y - 2, 3, 1); }
     const [x, y] = at(n);
-    box('#f4f1e6', x - 2, y - 2, 4, 4);
+    if (cuff) box('#f4f1e6', x - 2, y - 2, 4, 4);
   }
   function weapon(origin, height) {
     const pose = weaponPose(origin), angle = Math.atan2(pose.ty - pose.hy, pose.tx - pose.hx), reach = Math.hypot(pose.tx - pose.hx, pose.ty - pose.hy) - 30,
       side = Math.cos(origin.face || 0) < 0 ? -1 : 1,
       x = X(pose.hx + Math.cos(angle) * reach), y = Y(pose.hy - height + Math.sin(angle) * reach + 4),
       sx = X(origin.x) + side * 7, sy = Y(origin.y - height + 13) - 13;
-    if (Math.hypot(x - sx, y - sy) > 5) arm(sx, sy, x - Math.round(Math.cos(angle) * 3), y - Math.round(Math.sin(angle) * 3), origin.slot === 1);
-    bundle(x, y, angle);
+    const who = origin.who || 'trump', [cloth, lit, skin, glow] = SLEEVES[who], sleeve = twin(origin) && who === 'trump' ? [WHITE[cloth], WHITE[lit]] : [cloth, lit];
+    if (Math.hypot(x - sx, y - sy) > 5) arm(sx, sy, x - Math.round(Math.cos(angle) * 3), y - Math.round(Math.sin(angle) * 3), sleeve, who === 'trump' || who === 'biden');
+    held(who, x, y, angle, game.room.melee.some(m => m.origin === origin));
     box(INK, x - 3, y - 2, 6, 5);
     box(INK, x - 2, y - 3, 4, 7);
-    box('#ffa45f', x - 2, y - 2, 4, 5);
-    box('#ffbf82', x - 2, y - 2, 3, 1);
+    box(skin, x - 2, y - 2, 4, 5);
+    box(glow, x - 2, y - 2, 3, 1);
   }
+  // A later Hunter playing the same politician; Donald then wears white.
+  const twin = p => p.slot > 0 && game.hunters().some(h => h.slot < p.slot && h.who === p.who);
   function hero(p, height = 0, key = 'hero') {
-    const second = p.slot === 1, m = actors.get(key) || { stride: 0, go: 0, side: 1, squash: 0 }, away = Math.sin(p.face || 0) < -.72,
+    const who = p.who || 'trump', second = twin(p) && who === 'trump', m = actors.get(key) || { stride: 0, go: 0, side: 1, squash: 0 }, away = Math.sin(p.face || 0) < -.72,
       frame = height > 0 ? 'air' : m.go > .4 ? 1 + Math.floor(m.stride / 14) % 4 : 0, x = X(p.x), foot = Y(p.y + 13);
     shadow(x, foot, 10 - Math.round(height / 12));
     if (away) weapon(p, height);
-    stamp('hero' + frame + away + (second ? 'white' : ''), suited(heroArt(frame, away), second), x, foot - Math.round(height / cell), m.side < 0, false, 1 + m.squash * .18, 1 - m.squash * .22);
+    stamp('hero' + who + frame + away + (second ? 'white' : ''), suited(FIGURES[who].hunter(frame, away), second), x, foot - Math.round(height / cell), m.side < 0, false, 1 + m.squash * .18, 1 - m.squash * .22);
     if (!away) weapon(p, height);
   }
   function boss(b, chapter, practising) {
@@ -314,7 +343,7 @@ const VoidArt = (() => {
       x = X(b.x) + recoil(m, 'sx', 3), foot = Y(b.y + 20) + recoil(m, 'sy', 2);
     shadow(x, foot, 15);
     // The sprite faces left, toward its throwing arm.
-    stamp('boss' + chapter + step + pose, bossArts[chapter - 1](step, pose), x - m.side * Math.round(Math.sin(m.squash * Math.PI) * 3), foot - (step ? 1 : Math.sin(clock * 5) > .3 ? 1 : 0), m.side > 0, b.flash > .04);
+    stamp('boss' + (b.who || chapter) + step + pose, b.who ? FIGURES[b.who].boss(step, pose) : bossArts[chapter - 1](step, pose), x - m.side * Math.round(Math.sin(m.squash * Math.PI) * 3), foot - (step ? 1 : Math.sin(clock * 5) > .3 ? 1 : 0), m.side > 0, b.flash > .04);
   }
   function barrel(e, x, y) {
     const c = Math.cos(e.face), s = Math.sin(e.face);
@@ -349,7 +378,7 @@ const VoidArt = (() => {
 
   // --- Effects --------------------------------------------------------------
   function slash(s) {
-    const k = 1 - s.life / s.max, reach = s.r / cell - 1, half = PLAYER_ABILITIES.melee.arc / 2, turn = Math.cos(s.face) < 0 ? -1 : 1, cx = X(s.x), cy = Y(s.y - 4), steps = 46;
+    const k = 1 - s.life / s.max, reach = s.r / cell - 1, half = (s.arc || PLAYER_ABILITIES.melee.arc) / 2, turn = Math.cos(s.face) < 0 ? -1 : 1, cx = X(s.x), cy = Y(s.y - 4), steps = 46;
     // The arc covers the real reach and angle of the swing.
     for (let i = Math.floor(steps * k * .8); i < steps; i++) {
       const a = s.face + turn * (i / steps * 2 - 1) * half, wide = i / steps * 8;
@@ -439,15 +468,41 @@ const VoidArt = (() => {
   // Warned strikes: the outer ring is the exact blast area, the inner ring is the countdown.
   function warning(h) {
     if (h.done) return;
+    if (h.mine) return mine(h);
+    if (h.ally) return friendly(h);
     const x = X(h.x), y = Y(h.y), radius = h.r / cell, k = clamp(1 - h.t / h.max, 0, 1), hot = h.t < .5 && Math.floor(h.t * 14) % 2;
     oval(hot ? '#ff6a4a60' : '#ff5a4030', x, y, Math.round(radius), Math.round(radius));
     ring('#ff7a55', x, y, radius, 2, 6);
     ring('#ffc08a', x, y, radius * k, 1);
     box(INK, x - 2, y - 8, 5, 16); box('#ffe38a', x - 1, y - 7, 3, 9); box('#ffe38a', x - 1, y + 4, 3, 3);
   }
+  // The thin ring is how close a Hunter may come.
+  function mine(h) {
+    const x = X(h.x), y = Y(h.y), armed = h.mine.arm <= 0;
+    if (armed) ring('#ff7a5588', x, y, h.mine.trigger / cell, 1, 5);
+    oval(INK, x, y, 9, 6); oval('#5c6370', x, y - 1, 8, 5); oval('#8d95a5', x - 2, y - 2, 4, 2);
+    for (const dx of [-9, 7]) box(INK, x + dx, y - 3, 3, 3);
+    box(INK, x - 2, y - 6, 5, 4);
+    box(armed && Math.floor(clock * 4) % 2 ? '#ff5a4a' : '#7d2a2a', x - 1, y - 5, 3, 2);
+  }
+  // A Hunter's own air strike: safe for Hunters.
+  function friendly(h) {
+    const x = X(h.x), y = Y(h.y), radius = h.r / cell;
+    ring('#9cc0ff', x, y, radius, 1, 5);
+    ring('#e4efff', x, y, radius * clamp(1 - h.t / h.max, 0, 1), 1);
+  }
+  // A charge: the lane is exactly where the Boss will run.
+  function lane(s) {
+    if (s.phase !== 'windup') return;
+    const c = Math.cos(s.face), n = Math.sin(s.face), long = s.reach / cell, half = 31 / cell, k = clamp(1 - s.t / s.windup, 0, 1), x = X(s.x), y = Y(s.y);
+    for (let i = 0; i < long; i += 2) for (const side of [-1, 1]) box(i % 12 < 7 ? '#ffd27a' : '#ffd27a40', Math.round(x + c * i - n * half * side), Math.round(y + n * i + c * half * side), 2, 2);
+    for (let i = 0; i < long * k; i += 4) for (let j = -half + 2; j < half - 2; j += 4) box('#ffb05048', Math.round(x + c * i - n * j), Math.round(y + n * i + c * j), 3, 3);
+    for (let i = 14; i < long; i += 22) for (let j = -6; j <= 6; j++) { const at = i + 6 - Math.abs(j); box('#ffe38a', Math.round(x + c * at - n * j), Math.round(y + n * at + c * j), 2, 2); }
+  }
   // Boss shockwave: the dashed ring is its exact reach, the thick ring is the wave to jump.
   function shockwave(s) {
-    const rules = VoidBossSkills.SLAM, x = X(s.x), y = Y(s.y), reach = rules.reach / cell;
+    if (s.kind === 'charge') return lane(s);
+    const rules = s, x = X(s.x), y = Y(s.y), reach = rules.reach / cell;
     if (s.phase === 'windup') {
       const k = clamp(1 - s.t / rules.windup, 0, 1), fill = Math.round(reach * k);
       oval('#ffb05018', x, y, Math.round(reach), Math.round(reach));
@@ -458,7 +513,13 @@ const VoidArt = (() => {
     const wide = Math.round(rules.thickness * 2 / cell);
     for (let i = 0; i < wide; i += 2) ring(i < 2 ? '#8a4b2a' : i > wide - 3 ? '#fff6d8' : '#ffd15c', x, y, s.r / cell - wide / 2 + i, 2);
   }
+  function puddle(pool, game) {
+    if (game.mode !== 'bossPractice' && game.pausedFrom !== 'bossPractice') return;
+    const x = X(pool.x), y = Y(pool.y), a = Math.round(pool.r / cell * Math.min(1, pool.life * 2));
+    oval('#1d1420c8', x, y, a, a); oval('#4b3550c0', x, y - 1, Math.max(1, a - 2), Math.max(1, a - 2)); oval('#8a6f9480', x - Math.round(a * .3), y - Math.round(a * .35), Math.round(a * .3), Math.max(1, Math.round(a * .12)));
+  }
   function missile(h) {
+    if (['mine', 'poop', 'blast'].includes(h.kind) && (game.duel || h.mine)) return;
     if (!h.done && h.t < .42) stamp('missile', missileArt, X(h.x), Y(h.y - h.t * 900));
   }
   function field(z) {
@@ -469,7 +530,20 @@ const VoidArt = (() => {
   }
   function shot(s) {
     const a = Math.atan2(s.vy, s.vx), x = X(s.x), y = Y(s.y);
-    if (s.kind === 'shard') {
+    if (s.kind === 'scoop') {
+      oval('#0b0d2270', x + 1, y + 6, 4, 1);
+      oval(INK, x, y, 5, 5); oval(s.slow ? '#8fd6ff' : '#ffd9e6', x, y, 4, 4); box('#ffffff', x - 2, y - 3, 3, 2);
+    } else if (s.kind === 'drone') {
+      const wing = Math.floor(clock * 30) % 2 ? 4 : 2;
+      oval('#0b0d2270', x + 1, y + 8, 5, 1);
+      for (const dx of [-7, 7]) { box(INK, x + dx - 3, y - 5, 7, 3); box('#dfe5f2', x + dx - wing + 1, y - 4, wing * 2 - 1, 1); }
+      box(INK, x - 7, y - 3, 15, 4); oval(INK, x, y, 5, 4); oval('#8d95ab', x, y, 4, 3); box('#ff5a4a', x + Math.round(Math.cos(a) * 3) - 1, y + Math.round(Math.sin(a) * 2) - 1, 2, 2);
+    } else if (s.kind === 'rocket') {
+      const long = s.blast > 70 ? 9 : 6, wide = s.blast > 70 ? 6 : 4;
+      for (const [grow, color] of [[1, INK], [0, '#e9ecf3']]) for (let i = -long; i <= long; i++) box(grow ? color : i > long - 4 ? '#d93a3f' : color, Math.round(x + Math.cos(a) * i - wide / 2) - grow, Math.round(y + Math.sin(a) * i - wide / 2) - grow, wide + grow * 2, wide + grow * 2);
+      const tail = long + 3 + Math.floor(clock * 20) % 3;
+      box('#ffd15c', Math.round(x - Math.cos(a) * tail) - 2, Math.round(y - Math.sin(a) * tail) - 2, 4, 4);
+    } else if (s.kind === 'shard') {
       for (let i = -4; i <= 4; i++) box(i > 1 ? '#fff' : '#ffafc5', Math.round(x + Math.cos(a) * i) - 1, Math.round(y + Math.sin(a) * i) - 1, i > 2 ? 1 : 2, i > 2 ? 1 : 2);
     } else for (const radius of [6, 10]) ring(s.kind === 'echo' ? '#9ff7d1' : s.kind === 'clone' ? '#d4b1ff' : '#fff0a5', x - Math.round(Math.cos(a) * 3), y - Math.round(Math.sin(a) * 3), radius, 2, 0, a - .9, a + .9);
   }
@@ -484,6 +558,7 @@ const VoidArt = (() => {
     top = Math.floor((camera.y - camera.viewHeight / 2) / cell) - 7;
     if (game.chapter === 2) belts();
     for (const z of room.fields) field(z);
+    for (const pool of room.puddles) puddle(pool, game);
     for (const h of room.hazards) warning(h);
     if (game.bossSlam) shockwave(game.bossSlam);
     if (room.pickup && !room.pickup.used) {
@@ -499,7 +574,7 @@ const VoidArt = (() => {
     for (const c of room.clones) list.push([c.y, () => { g.globalAlpha = .45; hero(c); g.globalAlpha = 1; }]);
     if (game.boss && !game.boss.dead) list.push([game.boss.y + 8, () => boss(game.boss, game.chapter, game.mode === 'bossPractice' || game.pausedFrom === 'bossPractice')]);
     heroes.forEach(({ hunter, height, visible }, i) => {
-      if (visible) list.push([hunter.y, () => hero(hunter, height, i ? 'partner' : 'hero')]);
+      if (visible) list.push([hunter.y, () => hero(hunter, height, i ? 'partner' + (i - 1) : 'hero')]);
     });
     for (const [, show] of list.sort((a, b) => a[0] - b[0])) show();
     for (const s of room.swings) slash(s);
@@ -547,6 +622,8 @@ const VoidArt = (() => {
     paint.restore();
     g = keep;
   }
+  // One politician for the select page, as Hunter or Boss.
+  const politician = (paint, width, height, who, side) => figure(paint, width, height, side === 'boss' ? ['boss' + who + '0rest', FIGURES[who].boss(0, 'rest'), 0, -1, true] : ['hero' + who + '0false', FIGURES[who].hunter(0, false), 0, -1], side === 'boss' ? 62 : 38);
   const portrait = (paint, width, height, chapter) => figure(paint, width, height, ['boss' + chapter + '0rest', bossArts[chapter - 1](0, 'rest'), 0, 3, true], 58);
   const card = (paint, width, height, kind) => {
     const chapter = ['biden', 'pooh', 'mojtaba'].indexOf(kind) + 1;
@@ -602,6 +679,6 @@ const VoidArt = (() => {
   }
   return Object.freeze({
     // Browsers that cannot create canvases keep the plain drawing in render.js.
-    supported, update, takeCues, shake, veil, floor, figures, portrait, card, menu
+    supported, update, takeCues, shake, veil, floor, figures, portrait, politician, card, menu
   });
 })();

@@ -120,4 +120,30 @@ test('a computer without a touch screen is not offered the editor', () => {
   h.click('pause');
   assert.equal(h.el('edit-buttons'), null);
 });
+test('playing the Boss shows seconds left on every skill, then marks it ready with one chime', () => {
+  const h = start();
+  h.run("var notes=0,node=()=>({connect(){},gain:{setValueAtTime(){},exponentialRampToValueAtTime(){}},frequency:{setValueAtTime(){},exponentialRampToValueAtTime(){}},start(){notes++},stop(){}});sound=true;audio={state:'running',currentTime:1,sampleRate:100,destination:{},createDynamicsCompressor:node,createGain:node,createOscillator:node,createBuffer:()=>({getChannelData:()=>[]})};game.startBossPractice();setInputMode('keyboard');hud()");
+  const wait = id => h.el(id).dataset.wait;
+  assert.equal(h.el('skill-bar').hidden, false);
+  for (const id of ['skill-volley', 'skill-strike', 'skill-slam']) assert.equal(wait(id), '');
+  h.run('game.practiceBossStrike();hud()');
+  assert.deepEqual([wait('skill-strike'), wait('jump'), wait('skill-volley')], ['3.2', '3.2', '']);
+  h.run('game.practiceCooldowns.strike=.01;hud()');
+  assert.equal(wait('skill-strike'), '0.1', 'never shows zero while it is still cooling');
+  h.run('game.practiceCooldowns.strike=0;hud();hud()');
+  assert.equal(wait('skill-strike'), '');
+  assert.equal(h.run('notes'), 2, 'one two-note chime');
+  h.run('game.practiceBossSlam();hud()');
+  assert.equal(h.el('skill-volley').style.opacity, '.5', 'the windup holds every skill');
+  h.run("setInputMode('touch');hud()");
+  assert.equal(h.el('skill-bar').hidden, true, 'touch buttons carry the seconds instead');
+  assert.equal(wait('slam'), '4.5');
+});
+test('skill names and lengths come from the match when it provides them', () => {
+  const h = start();
+  h.run("game.startBossPractice();game.bossSkills=()=>[{slot:'volley',name:'TARIFFS',cooldown:2},{slot:'strike',name:'BIG WALL',short:'WALL',cooldown:5},{slot:'slam',name:'RALLY',cooldown:6}];game.practiceCooldowns.strike=2.5;hud()");
+  assert.equal(h.el('skill-strike-name').textContent, 'BIG WALL');
+  assert.equal(h.el('jump').textContent, 'WALL');
+  assert.equal(h.run("document.getElementById('jump').style.getPropertyValue('--charge')"), '50%');
+});
 console.log(passed + ' feel tests passed');

@@ -10,6 +10,7 @@ vm.runInContext(fs.readFileSync('dist/pickup.js', 'utf8'), env);
 vm.runInContext(fs.readFileSync('dist/actor-state.js', 'utf8'), env);
 vm.runInContext(fs.readFileSync('dist/projectile.js', 'utf8'), env);
 vm.runInContext(fs.readFileSync('dist/effects.js', 'utf8'), env);
+vm.runInContext(fs.readFileSync('dist/characters.js', 'utf8'), env);
 vm.runInContext(fs.readFileSync('dist/boss-skills.js', 'utf8'), env);
 vm.runInContext(fs.readFileSync('dist/core.js', 'utf8'), env);
 const C = env.VoidArena;

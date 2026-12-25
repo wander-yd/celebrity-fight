@@ -291,3 +291,11 @@ Boss against Hunters becomes a match: first to 3 round wins, with one secret pic
 Unchanged: campaign combat, upgrades and Bosses; host authority. Out of scope: computer players inside an online room, a third Hunter, a second Hunter character, difficulty settings.
 
 Acceptance: a match ends on every path; picks do not reach another device before the reveal; one person can finish, restart and switch sides from the menu. Balance with people remains a human test.
+
+## Playable politicians and three Hunters slice — 0.8.0 / Build54
+
+Every politician can be played as Hunter or Boss with different skills, against the computer and online. Boss skills call guards and control space. A match can be one Boss against up to three Hunters, with the computer in every empty place. Upgrades grow from 12 to 20.
+
+Unchanged: campaign combat, Bosses and chapters; host authority. Out of scope: new campaign chapters, difficulty settings, more than one Boss.
+
+Acceptance: every skill on both sides can hit; computer matches finish with every politician; one person can choose, start, restart and change politician without a keyboard; two friends and one computer Hunter can finish an online match. Balance with people and real phones remain human tests.

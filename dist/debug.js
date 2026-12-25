@@ -94,8 +94,8 @@ function createDebugCodex({
   let unlocked = false,
     opened = false,
     returnMode = 'menu',
-    tab = 'debug';
-  const tabs = [['debug', 'Debug'], ['controls', 'Controls'], ['player', 'Player'], ['enemies', 'Enemies · 7'], ['items', 'Items · 6'], ['bosses', 'Bosses · 3'], ['updates', 'Updates']];
+    tab = 'player';
+  const tabs = [['player', 'Player'], ['enemies', 'Enemies · ' + Object.keys(TYPES).length], ['bosses', 'Bosses · ' + THEMES.length], ['items', 'Items · ' + UPGRADES.length], ['controls', 'Controls'], ['updates', 'Updates']];
   let controlOrientation = window.innerWidth > window.innerHeight ? 'landscape' : 'portrait';
   let cancelControlDrag = () => {};
   let controlButton = 'jump';
@@ -138,9 +138,8 @@ function createDebugCodex({
       }
     }
   }
-  function debugPage() {
-    return '<div class="debug-summary"><span><b>3</b> levels</span><span><b>7</b> enemy types</span><span><b>6</b> build items</span></div><section class="debug-toggle"><div><h3>Infinite hearts</h3></div><button type="button" id="debug-infinite" aria-pressed="' + game.debugInvincible + '" class="debug-switch">' + (game.debugInvincible ? 'ON' : 'OFF') + '</button></section><section class="codex-card"><div class="codex-eyebrow">CONTROL TEST</div><h3>Boss Practice</h3><p>Control Khamenei against a moving Hunter. Test the radial volley and warned missile strike.</p><div class="debug-actions"><button type="button" id="debug-practice-boss">Start Boss Practice ↗</button></div></section><div class="debug-chapters">' + THEMES.map((theme, i) => '<article class="codex-card"><div class="codex-eyebrow">LEVEL 0' + (i + 1) + '</div><h3>' + theme.name + '</h3>' + facts([['Wave', WAVES[i].count + ' enemies'], ['Boss', theme.hp + ' HP']]) + '<div class="debug-actions"><button type="button" id="debug-wave-' + i + '">Start wave ↗</button><button type="button" id="debug-boss-' + i + '">Start Boss ↗</button></div></article>').join('') + '</div>';
-  }
+  // Test actions sit on the page they are about.
+  const levelButtons = (id, label) => '<div class="debug-levels">' + THEMES.map((theme, i) => '<button type="button" id="' + id + i + '">' + label(theme, i) + '</button>').join('') + '</div>';
   const number = value => String(Number(value.toFixed(2)));
   const seconds = value => number(value) + 's';
   const ready = value => value <= 0 ? 'READY' : value.toFixed(2) + 's';
@@ -155,10 +154,10 @@ function createDebugCodex({
       if (link) pairs.push('<li><strong>' + equipped[i].name + ' + ' + equipped[j].name + '</strong> — ' + link + '</li>');
     }
     const card = (title, values) => '<article class="codex-card"><div class="codex-eyebrow">BASE ABILITY</div><h3>' + title + '</h3>' + facts(values) + '</article>';
-    return '<div class="codex-player-top"><section class="codex-card"><div class="codex-cardhead">' + image('player', 'trump', 'Donald Trump') + '<div><div class="codex-eyebrow">PLAYER CHARACTER</div><h3>Donald Trump</h3><p>💵 Dollar Stack · overhead melee</p></div></div>' + facts([['Level', game.chapter + ' / ' + THEMES.length], ['Opponent', THEMES[game.chapter - 1].name], ['Base max hearts', a.health.max], ['Base ground speed', a.movement.speed + ' px/s']]) + '</section><section class="codex-card codex-current"><div class="codex-eyebrow">CURRENT STATUS · PAUSED SNAPSHOT</div><h3>Right now</h3>' + facts([['Hearts', p.hp + ' / ' + p.maxhp], ['State when opened', returnMode.replace(/([A-Z])/g, ' $1').toUpperCase()], ['Jump cooldown', ready(p.jumpCd)], ['Swing cooldown', ready(p.attackCd)], ['Airborne remaining', seconds(p.jump)], ['Timed protection', seconds(p.inv)], ['Infinite hearts', game.debugInvincible ? 'ON' : 'OFF']]) + '</section></div><div class="codex-grid">' + card('Dollar Stack', [['Damage', a.melee.damage], ['Base reach', a.melee.range + ' px'], ['Forward arc', Math.round(a.melee.arc * 180 / Math.PI) + '°'], ['Swing cycle', seconds(a.melee.cycle)], ['Hit after start', seconds(a.melee.impact)]]) + card('Movement & health', [['Ground speed', a.movement.speed + ' px/s'], ['Maximum hearts', a.health.max], ['Damage per hit', a.health.damagePerHit + ' heart'], ['Protection after hit', seconds(a.health.hurtProtection)], ['Health kit', a.health.supplyHeal + ' hearts']]) + card('Jump · SPACE', [['Airborne duration', seconds(a.jump.duration)], ['Cooldown', seconds(a.jump.cooldown)], ['Air movement', number(a.jump.speedMultiplier) + '× base speed'], ['Airborne damage', 'IMMUNE']]) + card('Landing impact', [['Damage', a.landing.damage], ['Base radius', a.landing.radius + ' px'], ['Normal stun', seconds(a.landing.stun)], ['Shield break', seconds(a.landing.shieldBreak)], ['Landing protection', seconds(a.landing.protection)]]) + card('Landing on a Boss', [['Damage', a.landing.damage], ['Stagger duration', seconds(a.landing.bossStagger)], ['Stagger resistance', seconds(a.landing.bossResistance)]]) + '</div><section class="codex-card codex-player-build"><div class="codex-eyebrow">CURRENT BUILD</div><h3>Equipped items · ' + equipped.length + '</h3>' + (equipped.length ? '<ul class="codex-equipped">' + equipped.map(item => '<li><strong>' + item.icon + ' ' + item.name + '</strong><span>' + item.desc + '</span></li>').join('') + '</ul>' : '<p>No items equipped. Collect a post-Boss health kit to open your next item choice.</p>') + '<div class="codex-counter"><b>YOUR SUPPORTED SYNERGIES</b>' + (pairs.length ? '<ul>' + pairs.join('') + '</ul>' : '<p>No supported pair equipped yet.</p>') + '</div></section>';
+    return '<section class="debug-toggle"><div><h3>Infinite hearts</h3></div><button type="button" id="debug-infinite" aria-pressed="' + game.debugInvincible + '" class="debug-switch">' + (game.debugInvincible ? 'ON' : 'OFF') + '</button></section><div class="codex-player-top"><section class="codex-card"><div class="codex-cardhead">' + image('player', 'trump', 'Donald Trump') + '<div><div class="codex-eyebrow">PLAYER CHARACTER</div><h3>Donald Trump</h3><p>💵 Dollar Stack · overhead melee</p></div></div>' + facts([['Level', game.chapter + ' / ' + THEMES.length], ['Opponent', THEMES[game.chapter - 1].name], ['Base max hearts', a.health.max], ['Base ground speed', a.movement.speed + ' px/s']]) + '</section><section class="codex-card codex-current"><div class="codex-eyebrow">CURRENT STATUS · PAUSED SNAPSHOT</div><h3>Right now</h3>' + facts([['Hearts', p.hp + ' / ' + p.maxhp], ['State when opened', returnMode.replace(/([A-Z])/g, ' $1').toUpperCase()], ['Jump cooldown', ready(p.jumpCd)], ['Swing cooldown', ready(p.attackCd)], ['Airborne remaining', seconds(p.jump)], ['Timed protection', seconds(p.inv)], ['Infinite hearts', game.debugInvincible ? 'ON' : 'OFF']]) + '</section></div><div class="codex-grid">' + card('Dollar Stack', [['Damage', a.melee.damage], ['Base reach', a.melee.range + ' px'], ['Forward arc', Math.round(a.melee.arc * 180 / Math.PI) + '°'], ['Swing cycle', seconds(a.melee.cycle)], ['Hit after start', seconds(a.melee.impact)]]) + card('Movement & health', [['Ground speed', a.movement.speed + ' px/s'], ['Maximum hearts', a.health.max], ['Damage per hit', a.health.damagePerHit + ' heart'], ['Protection after hit', seconds(a.health.hurtProtection)], ['Health kit', a.health.supplyHeal + ' hearts']]) + card('Jump · SPACE', [['Airborne duration', seconds(a.jump.duration)], ['Cooldown', seconds(a.jump.cooldown)], ['Air movement', number(a.jump.speedMultiplier) + '× base speed'], ['Airborne damage', 'IMMUNE']]) + card('Landing impact', [['Damage', a.landing.damage], ['Base radius', a.landing.radius + ' px'], ['Normal stun', seconds(a.landing.stun)], ['Shield break', seconds(a.landing.shieldBreak)], ['Landing protection', seconds(a.landing.protection)]]) + card('Landing on a Boss', [['Damage', a.landing.damage], ['Stagger duration', seconds(a.landing.bossStagger)], ['Stagger resistance', seconds(a.landing.bossResistance)]]) + '</div><section class="codex-card codex-player-build"><div class="codex-eyebrow">CURRENT BUILD</div><h3>Equipped items · ' + equipped.length + '</h3>' + (equipped.length ? '<ul class="codex-equipped">' + equipped.map(item => '<li><strong>' + item.icon + ' ' + item.name + '</strong><span>' + item.desc + '</span></li>').join('') + '</ul>' : '<p>No items equipped. Collect a post-Boss health kit to open your next item choice.</p>') + '<div class="codex-counter"><b>YOUR SUPPORTED SYNERGIES</b>' + (pairs.length ? '<ul>' + pairs.join('') + '</ul>' : '<p>No supported pair equipped yet.</p>') + '</div></section>';
   }
   function enemiesPage() {
-    return '<div class="codex-grid">' + Object.entries(TYPES).map(([id, type]) => {
+    return '<section class="codex-card debug-launch"><h3>Start a wave</h3>' + levelButtons('debug-wave-', (theme, i) => 'Level ' + (i + 1) + ' · ' + WAVES[i].count + ' enemies') + '</section><div class="codex-grid">' + Object.entries(TYPES).map(([id, type]) => {
       const entry = VoidGuide.enemies[id];
       const chapters = WAVES.flatMap((wave, i) => wave.roster.includes(id) ? [i + 1] : []);
       return '<article class="codex-card"><div class="codex-cardhead">' + image('enemy', id, entry.name) + '<div><div class="codex-eyebrow">' + (id === 'mini' ? 'SPAWNED BY SPLITTERS' : 'LEVELS ' + chapters.join(' / ')) + '</div><h3>' + entry.name + '</h3></div></div>' + facts([['HP', type.hp], ['Move', type.speed + ' px/s']]) + '<p>' + entry.behavior + '</p></article>';
@@ -171,10 +170,10 @@ function createDebugCodex({
     }).join('') + '</div>';
   }
   function bossesPage() {
-    return '<div class="codex-grid">' + THEMES.map((theme, i) => {
+    return '<section class="codex-card debug-launch"><h3>Play as the Boss</h3><p>Control Khamenei against a moving Hunter and try all three skills.</p><div class="debug-actions"><button type="button" id="debug-practice-boss">Start Boss Practice ↗</button></div></section><div class="codex-grid">' + THEMES.map((theme, i) => {
       const entry = VoidGuide.bosses[i],
         stats = VoidGuide.bossStats(i + 1);
-      return '<article class="codex-card"><div class="codex-cardhead">' + image('boss', i, theme.name) + '<div><div class="codex-eyebrow">LEVEL 0' + (i + 1) + '</div><h3>' + theme.name + '</h3></div></div>' + facts([['HP', stats.hp], ['Move', stats.speed + ' px/s'], ['Volley', stats.normal.shots + ' → ' + stats.enraged.shots + ' shots'], ['Interval', stats.normal.interval + 's → ' + stats.enraged.interval + 's']]) + '<p>' + entry.attacks + '</p></article>';
+      return '<article class="codex-card"><div class="codex-cardhead">' + image('boss', i, theme.name) + '<div><div class="codex-eyebrow">LEVEL 0' + (i + 1) + '</div><h3>' + theme.name + '</h3></div></div>' + facts([['HP', stats.hp], ['Move', stats.speed + ' px/s'], ['Volley', stats.normal.shots + ' → ' + stats.enraged.shots + ' shots'], ['Interval', stats.normal.interval + 's → ' + stats.enraged.interval + 's']]) + '<p>' + entry.attacks + '</p><div class="debug-actions"><button type="button" id="debug-boss-' + i + '">Fight this Boss ↗</button></div></article>';
     }).join('') + '</div>';
   }
   function updatesPage() {
@@ -314,7 +313,6 @@ function createDebugCodex({
       return;
     }
     body.innerHTML = '<nav class="codex-nav" aria-label="Debug and guide sections">' + tabs.map(([id, title]) => '<button type="button" id="debug-tab-' + id + '" aria-pressed="' + (tab === id) + '">' + title + '</button>').join('') + '</nav><div class="codex-content">' + {
-      debug: debugPage,
       controls: controlsPage,
       player: playerPage,
       enemies: enemiesPage,
@@ -326,16 +324,14 @@ function createDebugCodex({
       tab = id;
       render();
     });
-    if (tab === 'debug') {
-      bind('debug-infinite', () => {
-        game.setDebugInvincible(!game.debugInvincible);
-        hud();
-        render('debug-infinite');
-      });
-      for (let i = 0; i < THEMES.length; i++) {
-        bind('debug-wave-' + i, () => jump(i + 1, false));
-        bind('debug-boss-' + i, () => jump(i + 1, true));
-      }
+    if (tab === 'player') bind('debug-infinite', () => {
+      game.setDebugInvincible(!game.debugInvincible);
+      hud();
+      render('debug-infinite');
+    });
+    if (tab === 'enemies') THEMES.forEach((_, i) => bind('debug-wave-' + i, () => jump(i + 1, false)));
+    if (tab === 'bosses') {
+      THEMES.forEach((_, i) => bind('debug-boss-' + i, () => jump(i + 1, true)));
       bind('debug-practice-boss', startBossPractice);
     }
     if (tab === 'controls') bindControls();

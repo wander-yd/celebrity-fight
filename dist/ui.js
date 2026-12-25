@@ -57,6 +57,64 @@ function menuButton(id, fn) {
   document.getElementById(id).onclick = () => { release(); fn(); };
 }
 let lobbyState = { text: '', code: '' };
+// --- Choosing a politician ---
+// Six cards and the chosen one's three skills. `side` is the seat being chosen for.
+function castPicker(side) {
+  return '<div class="cast"><div class="cast-cards" role="group" aria-label="Choose your politician">' + VoidCast.CAST.map(c =>
+    '<button type="button" class="cast-card" id="cast-' + c.id + '" aria-pressed="false"><canvas id="cast-art-' + c.id + '" width="124" height="124" aria-hidden="true"></canvas><b>' + c.short + '</b></button>').join('') + '</div><div class="cast-info" id="cast-info" aria-live="polite"></div></div>';
+}
+function bindCastPicker(side, onPick = () => {}) {
+  const refresh = () => {
+    for (const c of VoidCast.CAST) document.getElementById('cast-' + c.id).setAttribute('aria-pressed', String(chosen[side] === c.id));
+    const c = VoidCast.find(chosen[side]), kit = c[side];
+    document.getElementById('cast-info').innerHTML = '<h3>' + c.name + '</h3><p>' + kit.role + ' · ' + (side === 'boss' ? 'speed ' + kit.speed : kit.hearts + ' hearts · speed ' + kit.speed) + '</p><ul>' + kit.skills.map(([name, text]) => '<li><b>' + name + '</b> ' + text + '</li>').join('') + '</ul>';
+  };
+  for (const c of VoidCast.CAST) {
+    const art = document.getElementById('cast-art-' + c.id);
+    if (VoidArt.supported) VoidArt.politician(art.getContext('2d'), art.width, art.height, c.id, side);
+    document.getElementById('cast-' + c.id).onclick = () => {
+      chosen[side] = c.id;
+      try { window.localStorage.setItem('void-arena-cast', JSON.stringify(chosen)); } catch (_) {}
+      refresh();
+      onPick();
+    };
+  }
+  refresh();
+}
+const seatName = id => id === 'random' ? 'RANDOM' : VoidCast.find(id).short;
+// The computer's seats: every Hunter but the person, and the Boss when the person hunts.
+function versusSeats() {
+  const names = versus.side === 'boss' ? ['HUNTER 1', 'HUNTER 2', 'HUNTER 3'].slice(0, versus.hunters) : ['BOSS', versus.hunters > 2 ? 'TEAMMATE 1' : 'TEAMMATE', 'TEAMMATE 2'].slice(0, versus.hunters);
+  return names.map((name, i) => ({ id: 'seat-' + i, i, text: name + ': ' + seatName(versus.others[i]) }));
+}
+function startVersus() {
+  const { side, hunters, others } = versus;
+  aiMatch.start(side, { hunters, cast: side === 'boss' ? { boss: chosen.boss, hunters: others.slice(0, hunters) } : { boss: others[0], hunters: [chosen.hunter, ...others.slice(1, hunters)] } });
+}
+function showVersus() {
+  const side = versus.side;
+  show('<h2>' + (side === 'boss' ? 'Choose your Boss' : 'Choose your Hunter') + '</h2>' + castPicker(side) + '<div class="cast-seats"><button type="button" class="small" id="versus-hunters"></button>' + [0, 1, 2].map(i => '<button type="button" class="small" id="seat-' + i + '"></button>').join('') + '</div><div class="cast-actions"><button class="primary" id="versus-start">START</button><button class="small" id="menu-back">BACK</button></div>');
+  bindCastPicker(side);
+  const refresh = () => {
+    setHudText('versus-hunters', 'MATCH: 1 VS ' + versus.hunters);
+    const seats = versusSeats();
+    for (let i = 0; i < 3; i++) {
+      document.getElementById('seat-' + i).hidden = !seats[i];
+      if (seats[i]) setHudText('seat-' + i, seats[i].text);
+    }
+  };
+  document.getElementById('versus-hunters').onclick = () => { versus.hunters = versus.hunters % 3 + 1; refresh(); };
+  const cycle = ['random', ...VoidCast.CAST.map(c => c.id)];
+  for (let i = 0; i < 3; i++) document.getElementById('seat-' + i).onclick = () => { versus.others[i] = cycle[(cycle.indexOf(versus.others[i]) + 1) % cycle.length]; refresh(); };
+  refresh();
+  button('versus-start', startVersus);
+  menuButton('menu-back', () => openMenu('ai'));
+}
+function openVersus(side) {
+  if (game.mode !== 'menu') { game.newRun(); game.mode = 'menu'; }
+  versus.side = side;
+  openMenu('cast');
+}
 function updateLobby(state) {
   lobbyState = state;
   const text = document.getElementById('lobby-status'),
@@ -67,19 +125,23 @@ function updateLobby(state) {
   if (code) code.textContent = state.code || '·····';
   if (copy) copy.hidden = !state.code;
   if (begin) begin.hidden = !state.hunters;
+  const seats = document.getElementById('lobby-seats'), computers = state.seats - state.hunters;
+  if (seats && state.seats) seats.textContent = 'MATCH: 1 VS ' + state.seats + (computers > 0 ? ' (' + computers + ' COMPUTER)' : '');
 }
 function showMenu() {
   if (menuPage === 'multiplayer') {
-    show('<h2>Multiplayer</h2><p>Each player uses their own device. The host plays the Boss. One or two friends join and play the Hunters. First to 3 rounds wins.</p><p id="menu-notice" class="menu-notice" role="alert"></p><div class="menu-list"><button class="primary" id="host-room">HOST A ROOM</button><button class="small" id="join-room">JOIN A ROOM</button><button class="small" id="menu-back">BACK</button></div>');
+    show('<h2>Multiplayer</h2><p>Each player uses their own device. The host plays the Boss. Up to three friends join as Hunters, and the computer can fill empty places. First to 3 rounds wins.</p><p id="menu-notice" class="menu-notice" role="alert"></p><div class="menu-list"><button class="primary" id="host-room">HOST A ROOM</button><button class="small" id="join-room">JOIN A ROOM</button><button class="small" id="menu-back">BACK</button></div>');
     document.getElementById('menu-notice').textContent = menuNotice;
     menuButton('host-room', () => { openMenu('lobby'); networkTest.host(); });
     menuButton('join-room', () => openMenu('join'));
     menuButton('menu-back', () => openMenu('main'));
   } else if (menuPage === 'ai') {
     show('<h2>Boss vs Hunters</h2><p>You pick a side and the computer plays everyone else. First to 3 rounds wins.</p><div class="menu-list"><button class="primary" id="ai-boss">PLAY THE BOSS</button><button class="primary" id="ai-hunter">PLAY A HUNTER</button><button class="small" id="menu-back">BACK</button></div>');
-    button('ai-boss', () => aiMatch.start('boss'));
-    button('ai-hunter', () => aiMatch.start('hunter'));
+    menuButton('ai-boss', () => openVersus('boss'));
+    menuButton('ai-hunter', () => openVersus('hunter'));
     menuButton('menu-back', () => openMenu('main'));
+  } else if (menuPage === 'cast') {
+    showVersus();
   } else if (menuPage === 'join') {
     show('<h2>Join a room</h2><p>You play a Hunter.</p><form id="join-form" class="join-form"><label for="join-code">Room code</label><input id="join-code" class="room-code" type="text" maxlength="9" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="ABCDE"><p id="lobby-status" class="menu-notice" role="alert"></p><button type="submit" class="primary">JOIN</button></form><button class="small menu-single" id="menu-back">BACK</button>');
     document.getElementById('join-form').onsubmit = e => {
@@ -90,7 +152,9 @@ function showMenu() {
     document.getElementById('join-code').focus();
   } else if (menuPage === 'lobby') {
     const joining = networkTest.isClient;
-    show(joining ? '<h2>Joining</h2><p id="lobby-status" role="status"></p><button class="small menu-single" id="lobby-cancel">CANCEL</button>' : '<h2>Your room</h2><p>You play the Boss against one or two Hunters. Friends open the game, then choose Multiplayer → Join a room.</p><output id="lobby-code" class="room-code"></output><p id="lobby-status" role="status"></p><div class="menu-list"><button class="primary" id="lobby-start" hidden>START 1 VS 1</button><button class="small" id="lobby-copy" hidden>COPY CODE</button><button class="small" id="lobby-cancel">CANCEL</button></div>');
+    show(joining ? '<h2>Choose your Hunter</h2><p id="lobby-status" role="status"></p>' + castPicker('hunter') + '<button class="small menu-single" id="lobby-cancel">CANCEL</button>' : '<h2>Your room</h2><p>Friends open the game, then choose Multiplayer → Join a room.</p><output id="lobby-code" class="room-code"></output><p id="lobby-status" role="status"></p><div class="cast-actions"><button class="primary" id="lobby-start" hidden>START</button><button class="small" id="lobby-copy" hidden>COPY CODE</button><button class="small" id="lobby-seats"></button><button class="small" id="lobby-cancel">CANCEL</button></div><p>Your Boss:</p>' + castPicker('boss'));
+    bindCastPicker(joining ? 'hunter' : 'boss', () => networkTest.sendWho());
+    if (!joining) document.getElementById('lobby-seats').onclick = () => networkTest.setSeats(lobbyState.seats % networkTest.MAX_HUNTERS + 1);
     updateLobby(lobbyState);
     menuButton('lobby-cancel', () => networkTest.leave());
     if (!joining) document.getElementById('lobby-start').onclick = () => networkTest.start();
@@ -113,6 +177,8 @@ function showMenu() {
 }
 // --- Match screens ---
 const mySide = () => playsHunter() ? 'hunter' : 'boss';
+// A Hunter's name on screen, numbered when two play the same politician.
+const seatLabel = h => (VoidCast.find(h.who)?.short || 'HUNTER') + (game.hunters().some(o => o !== h && o.who === h.who) ? ' ' + (h.slot + 1) : '');
 const upgradeIcons = ids => (ids || []).map(id => VoidMatch.find(id)?.icon || '').join(' ');
 // This player's own secret choices; another player's are never shown before the reveal.
 function myDraft() {
@@ -138,7 +204,7 @@ function showDraft({ offer, mine }) {
   offer.forEach((_, i) => button('pick' + i, () => networkTest.isClient ? networkTest.choose(i) : game.choose(playsHunter() ? game.player.slot : 'boss', i)));
 }
 function showReveal() {
-  const name = who => who === 'boss' ? playsHunter() ? 'BOSS' : 'BOSS (YOU)' : (game.partner ? 'HUNTER ' + (who + 1) : 'HUNTER') + (playsHunter() && who === game.player.slot ? ' (YOU)' : '');
+  const name = who => who === 'boss' ? game.boss.name + (playsHunter() ? '' : ' (YOU)') : seatLabel(game.hunters().find(h => h.slot === who)) + (playsHunter() && who === game.player.slot ? ' (YOU)' : '');
   show('<h2>The picks</h2><div class="reveal">' + game.duel.reveal.map(({ who, id }) => {
     const u = VoidMatch.find(id);
     return '<div class="reveal-pick' + (who === 'boss' ? ' reveal-boss' : '') + '"><small>' + name(who) + '</small><b>' + u.icon + ' ' + u.name + '</b><span>' + u.action + '</span></div>';
@@ -146,10 +212,12 @@ function showReveal() {
 }
 function showDuelResult() {
   const { champion, wins, side } = game.duel, won = champion === mySide(), host = networkTest.role === 'boss';
-  show('<h2>' + (won ? 'You win.' : 'You lose.') + '</h2><p>' + (champion === 'boss' ? 'The Boss wins the match' : game.partner ? 'The Hunters win the match' : 'The Hunter wins the match') + ', ' + Math.max(wins.boss, wins.hunter) + ' rounds to ' + Math.min(wins.boss, wins.hunter) + '.</p>' + (host || side ? '' : '<p>Waiting for the host to start another match.</p>') + '<div class="menu-list">' + (host || side ? '<button class="primary" id="rematch">PLAY AGAIN</button>' : '') + (side ? '<button class="small" id="switch-side">PLAY ' + (side === 'boss' ? 'A HUNTER' : 'THE BOSS') + '</button>' : '') + '<button class="small" id="duel-leave">' + (side ? 'MENU' : 'LEAVE') + '</button></div>');
+  show('<h2>' + (won ? 'You win.' : 'You lose.') + '</h2><p>' + (champion === 'boss' ? 'The Boss wins the match' : game.partner ? 'The Hunters win the match' : 'The Hunter wins the match') + ', ' + Math.max(wins.boss, wins.hunter) + ' rounds to ' + Math.min(wins.boss, wins.hunter) + '.</p>' + (host || side ? '' : '<p>Waiting for the host to start another match.</p>') + '<div class="menu-list">' + (host || side ? '<button class="primary" id="rematch">PLAY AGAIN</button>' : '') + (side ? '<button class="small" id="change-cast">CHANGE POLITICIANS</button><button class="small" id="switch-side">PLAY ' + (side === 'boss' ? 'A HUNTER' : 'THE BOSS') + '</button>' : '') + '<button class="small" id="duel-leave">' + (side ? 'MENU' : 'LEAVE') + '</button></div>' + (side ? '' : '<p>For the next match:</p>' + castPicker(mySide())));
+  if (!side) bindCastPicker(mySide(), () => networkTest.sendWho());
   if (side) {
-    button('rematch', () => aiMatch.start(side));
-    button('switch-side', () => aiMatch.start(side === 'boss' ? 'hunter' : 'boss'));
+    button('rematch', () => aiMatch.again());
+    menuButton('change-cast', () => openVersus(side));
+    menuButton('switch-side', () => openVersus(side === 'boss' ? 'hunter' : 'boss'));
     menuButton('duel-leave', returnToMenu);
     return;
   }
@@ -208,7 +276,7 @@ function syncOverlay() {
     if (canTouch) button('edit-buttons', () => buttonEditor.open());
     menuButton('to-menu', returnToMenu);
     button('resume', () => game.pause());
-    button('restart', () => game.duel?.side ? aiMatch.start(game.duel.side) : game.newRun());
+    button('restart', () => game.duel?.side ? aiMatch.again() : game.newRun());
     document.getElementById('resume').focus();
     updateSoundButton();
     document.getElementById('sound').onclick = () => {
@@ -243,6 +311,45 @@ function setHudText(id, value) {
   const el = document.getElementById(id);
   if (el.textContent !== value) el.textContent = value;
 }
+const SKILL_CONTROLS = { volley: 'attack', strike: 'jump', slam: 'slam' };
+const skillWaits = {};
+// Marks one control as cooling (with seconds left) or ready. CSS draws both states.
+function showWait(el, wait, cooldown) {
+  const left = wait > 0 ? (Math.ceil(wait * 10) / 10).toFixed(1) : '';
+  if (el.dataset.wait !== left) el.dataset.wait = left;
+  el.style.setProperty('--charge', Math.round((1 - clamp(wait / cooldown, 0, 1)) * 100) + '%');
+}
+function updateSkills() {
+  const asBoss = game.mode === 'bossPractice' && !playsHunter(),
+    skills = game.bossSkills();
+  document.getElementById('skill-bar').hidden = !asBoss || inputMode === 'touch';
+  if (!asBoss) {
+    const jump = document.getElementById('jump'), attack = document.getElementById('attack'), wait = game.player.jumpCd;
+    setHudText('jump', 'JUMP');
+    showWait(jump, wait, PLAYER_ABILITIES.jump.cooldown);
+    jump.style.opacity = wait > 0 ? '.65' : '1';
+    jump.setAttribute('aria-label', wait > 0 ? 'Jump ready in ' + wait.toFixed(1) + ' seconds' : 'Jump ready');
+    setHudText('attack', 'ATTACK');
+    showWait(attack, 0, 1);
+    attack.style.opacity = '1';
+    attack.setAttribute('aria-label', 'Hold Attack; drag to aim');
+    return;
+  }
+  for (const { slot, name, short, cooldown } of skills) {
+    const wait = game.practiceCooldowns?.[slot] || 0, control = document.getElementById(SKILL_CONTROLS[slot]), cell = document.getElementById('skill-' + slot),
+      blocked = !game.bossCanAct() || slot === 'slam' && game.boss.stun > 0;
+    setHudText(control.id, short || name);
+    setHudText('skill-' + slot + '-name', name);
+    for (const el of [control, cell]) {
+      showWait(el, wait, cooldown);
+      el.style.opacity = blocked ? '.5' : '1';
+    }
+    control.setAttribute('aria-label', name + (wait > 0 ? ' ready in ' + wait.toFixed(1) + ' seconds' : ' ready'));
+    // The volley comes back too often for a sound of its own.
+    if (wait <= 0 && skillWaits[slot] > 0 && cooldown > 2) VoidSound.play('ready');
+    skillWaits[slot] = wait;
+  }
+}
 function hud() {
   const p = game.player,
     boss = game.boss;
@@ -250,19 +357,22 @@ function hud() {
   document.getElementById('debug-status').hidden = !game.debugInvincible;
   document.getElementById('health').style.color = heartFlash > 0 ? '#fff3dd' : '#ff6a61';
   const equipped = game.items.map(id => UPGRADES.find(u => u.id === id));
-  setHudText('equipped', game.duel ? playsHunter() ? upgradeIcons(p.items) : (game.partner ? 'HUNTER 1 ' : 'HUNTER ') + upgradeIcons(p.items) : equipped.length ? equipped.map(u => u.icon).join('  ') : '');
+  setHudText('equipped', game.duel ? (seatLabel(p) + ' ' + upgradeIcons(p.items)).trim() : equipped.length ? equipped.map(u => u.icon).join('  ') : '');
   document.getElementById('equipped').title = equipped.map(u => u.name).join(', ');
   setHudText('health', game.debugInvincible ? '∞ HEARTS' : '♥ '.repeat(Math.max(0, p.hp)) + '♡ '.repeat(Math.max(0, p.maxhp - p.hp)));
   const mate = document.getElementById('partner-health');
   mate.hidden = !game.partner;
+  mate.dataset.count = game.partners.length;
   if (game.partner) {
-    const hearts = Math.max(0, game.partner.hp), name = (playsHunter() ? 'TEAMMATE' : 'HUNTER 2') + ' ' + upgradeIcons(game.partner.items),
-      view = (hearts ? '♥ '.repeat(hearts) + '♡ '.repeat(game.partner.maxhp - hearts) : '') + '<b>' + name + (hearts ? '' : ' DOWN') + '</b>';
+    const view = game.partners.map(h => {
+      const hearts = Math.max(0, h.hp);
+      return '<div>' + '♥ '.repeat(hearts) + (hearts ? '♡ '.repeat(h.maxhp - hearts) : '') + '<b>' + seatLabel(h) + ' ' + upgradeIcons(h.items) + (hearts ? '' : ' DOWN') + '</b></div>';
+    }).join('');
     if (mate.dataset.view !== view) mate.innerHTML = mate.dataset.view = view;
   }
   setHudText('chapter-label', tutorial ? '' : game.duel ? 'ROUND ' + game.duel.round : game.mode === 'bossPractice' ? 'BOSS PRACTICE' : 'LEVEL ' + game.chapter + ' / ' + THEMES.length);
   setHudText('wave-label', tutorial ? '' : game.duel ? scoreLine() : game.mode === 'bossPractice' ? 'TRAINING HUNTER' : game.mode === 'reward' ? '' : boss ? 'MINIONS ' + game.remaining() : 'ENEMIES ' + game.spawned + ' / ' + game.waveTotal);
-  setHudText('boss-label', game.duel ? (boss.name + ' ' + upgradeIcons(game.duel.bossItems)).trim() : game.mode === 'bossPractice' ? 'Khamenei · Volley: click / Strike: SPACE' : game.mode === 'reward' ? 'ARENA CLEAR' : boss ? boss.dead ? 'BOSS DOWN · ENEMIES LEFT: ' + game.remaining() : bossName(game.theme) + (boss.hp < boss.maxhp * .5 ? ' / ENRAGED' : '') : tutorial ? 'PRACTICE' : 'NEXT: ' + bossName(game.theme));
+  setHudText('boss-label', game.duel ? (boss.name + ' ' + upgradeIcons(game.duel.bossItems)).trim() : game.mode === 'bossPractice' ? boss.name : game.mode === 'reward' ? 'ARENA CLEAR' : boss ? boss.dead ? 'BOSS DOWN · ENEMIES LEFT: ' + game.remaining() : bossName(game.theme) + (boss.hp < boss.maxhp * .5 ? ' / ENRAGED' : '') : tutorial ? 'PRACTICE' : 'NEXT: ' + bossName(game.theme));
   const meter = document.getElementById('boss-meter'),
     // Before the Boss arrives, the same bar fills as the wave spawns.
     percent = boss ? Math.max(0, boss.hp / boss.maxhp * 100) : game.spawned / game.waveTotal * 100;
@@ -273,33 +383,15 @@ function hud() {
   document.getElementById('boss-fill').style.background = boss ? '#d93a3f' : '#ffd15c';
   updateBossIntro();
   setHudText('jumptext', p.jumpCd > 0 ? 'Jump ready in ' + p.jumpCd.toFixed(1) + ' seconds' : 'Jump ready');
-  const jump = document.getElementById('jump');
-  const practice = game.mode === 'bossPractice' && !playsHunter(),
-    jumpCd = practice ? game.practiceCooldowns?.strike || 0 : p.jumpCd,
-    jumpReady = practice ? 3.8 : PLAYER_ABILITIES.jump.cooldown,
-    attackCd = practice ? game.practiceCooldowns?.volley || 0 : 0;
-  if (jump.textContent !== (practice ? 'STRIKE' : 'JUMP')) jump.textContent = practice ? 'STRIKE' : 'JUMP';
-  jump.style.opacity = jumpCd > 0 ? '.65' : '1';
-  const charge = Math.round((1 - clamp(jumpCd / jumpReady, 0, 1)) * 100);
-  jump.style.background = `linear-gradient(#1b2b4a,#1b2b4a) padding-box, conic-gradient(#d9fb76 ${charge}%,#45513d 0) border-box`;
-  jump.setAttribute('aria-label', practice ? jumpCd > 0 ? 'Missile strike ready in ' + jumpCd.toFixed(1) + ' seconds' : 'Missile strike ready' : p.jumpCd > 0 ? 'Jump ready in ' + p.jumpCd.toFixed(1) + ' seconds' : 'Jump ready');
-  const attack = document.getElementById('attack');
-  if (attack.textContent !== (practice ? 'VOLLEY' : 'ATTACK')) attack.textContent = practice ? 'VOLLEY' : 'ATTACK';
-  attack.style.opacity = practice && attackCd > 0 ? '.65' : '1';
-  attack.style.background = practice ? `linear-gradient(#571c25,#571c25) padding-box, conic-gradient(#d9fb76 ${Math.round((1 - clamp(attackCd / 1.5, 0, 1)) * 100)}%,#45513d 0) border-box` : '';
-  attack.setAttribute('aria-label', practice ? attackCd > 0 ? 'Volley ready in ' + attackCd.toFixed(1) + ' seconds' : 'Fire radial volley' : 'Hold Attack; drag to aim');
-  const slam = document.getElementById('slam'), slamCd = game.practiceCooldowns?.slam || 0;
-  slam.style.opacity = slamCd > 0 ? '.65' : '1';
-  slam.style.background = `linear-gradient(#1b2b4a,#1b2b4a) padding-box, conic-gradient(#d9fb76 ${Math.round((1 - slamCd / VoidBossSkills.SLAM.cooldown) * 100)}%,#45513d 0) border-box`;
-  slam.setAttribute('aria-label', slamCd > 0 ? 'Shockwave ready in ' + slamCd.toFixed(1) + ' seconds' : 'Shockwave ready');
+  updateSkills();
   updateTutorialInstruction();
   const message = document.getElementById('arena-message');
   const countdown = game.duel && !game.duel.winner ? Math.ceil(game.duel.countdown) : 0;
   const timer = document.getElementById('draft-timer');
   if (timer) setHudText('draft-timer', game.duel?.phase === 'draft' && !game.duel.side ? Math.ceil(game.duel.timer) + ' seconds left' : '');
-  const down = playsHunter() && !!game.partner && !game.duel?.winner && p.hp <= 0 && game.partner.hp > 0;
-  message.hidden = !(countdown || down || game.messageTime > 0 && ['play', 'bossPractice'].includes(game.mode) && !introShown());
-  if (!message.hidden) setHudText('arena-message', countdown ? 'ROUND ' + game.duel.round + ' IN ' + countdown : down ? 'YOU ARE DOWN · TEAMMATE FIGHTS ON' : game.message);
+  const down = playsHunter() && !!game.partner && !game.duel?.winner && p.hp <= 0 && game.partners.some(h => h.hp > 0);
+  message.hidden = !(countdown || down || game.messageTime > 0 && (game.mode === 'play' || game.duel && game.mode === 'bossPractice') && !introShown());
+  if (!message.hidden) setHudText('arena-message', countdown ? 'ROUND ' + game.duel.round + ' IN ' + countdown : down ? 'YOU ARE DOWN · YOUR TEAM FIGHTS ON' : game.message);
   const prompt = document.getElementById('arena-prompt');
   prompt.hidden = game.mode !== 'reward';
   if (!prompt.hidden) setHudText('arena-prompt', game.prompt());
@@ -406,7 +498,10 @@ function updateTutorialInstruction() {
 
 function controlDescription() {
   if (game.mode === 'bossPractice' && playsHunter()) return inputMode === 'touch' ? 'Left stick: move · Hold ATTACK: auto aim · Drag ATTACK: manual aim · JUMP: dodge and stomp' : 'WASD / arrows: move · Mouse: aim + hold click to attack · SPACE: dodge and stomp';
-  if (game.mode === 'bossPractice' && networkTest.isActive) return inputMode === 'touch' ? 'Left stick: move Boss · VOLLEY: radial shots · STRIKE: warned missile · SLAM: close shockwave' : 'WASD / arrows: move Boss · Hold click: radial volley · SPACE: warned missile strike · E: close shockwave';
+  if (game.mode === 'bossPractice' && game.duel) {
+    const [first, second, third] = game.bossSkills().map(skill => skill.name);
+    return inputMode === 'touch' ? 'Left stick: move · Buttons: ' + [first, second, third].join(', ') : 'WASD / arrows: move · Hold click: ' + first + ' · SPACE: ' + second + ' · E: ' + third + (networkTest.isActive ? '' : ' · P / ESC: pause');
+  }
   if (game.mode === 'bossPractice') return inputMode === 'touch' ? 'Left stick: move Boss · VOLLEY: radial shots · STRIKE: warned missile · SLAM: close shockwave' : 'WASD / arrows: move Boss · Hold click: radial volley · SPACE: warned missile strike · E: close shockwave · P / ESC: pause';
   return inputMode === 'touch' ? 'Left stick: move · Hold ATTACK: auto aim · Drag ATTACK: manual aim · JUMP: jump' : 'WASD / arrows: move · Mouse: aim + hold click to attack · SPACE: jump · P / ESC: pause';
 }

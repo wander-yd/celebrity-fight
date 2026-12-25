@@ -8,6 +8,9 @@ A buildless browser game. The intended rules and change boundaries live in `SPEC
 | --- | --- |
 | `dist/core.js` | Pure combat simulation, shared ability/item definitions and generated item descriptions |
 | `dist/timing.js` | Fixed 60 Hz simulation clock, bounded stall recovery |
+| `dist/characters.js` | The six politicians: attack, landing, Boss skills, health and speed on each side |
+| `dist/boss-skills.js`, `dist/weapon.js`, `dist/projectile.js` | What each kind of skill, attack and shot does |
+| `dist/match.js`, `dist/ai.js` | Match upgrades and computer players |
 | `dist/camera.js` | Pure fixed-area camera, soft edge target and world/screen projection |
 | `dist/state.js` | Shared browser state and canvas/overlay references |
 | `dist/render.js` | Ordered canvas drawing passes and plain fallback figures |
@@ -127,7 +130,7 @@ Full regression and historical frame-by-frame parity pass. The small modularizat
 
 ## Debug Boss Practice (0.3.7 / Build47)
 
-The password-locked Debug tab can start Boss Practice, a standalone Khamenei test room. The player controls the Boss with WASD/arrow keys or the mobile movement stick; hold/click Attack for the radial volley and press Space/Strike for a delayed missile warning. A Hunter opponent moves around the Boss, attacks with the existing melee weapon, and attempts to leave missile warning circles. Defeated Hunters respawn, and a defeated practice Boss resets so the session continues. Pause/resume preserves the practice mode; starting a normal run clears practice state.
+The Bosses page of the password-locked Debug & Codex window can start Boss Practice, a standalone Khamenei test room. The player controls the Boss with WASD/arrow keys or the mobile movement stick; hold/click Attack for the radial volley and press Space/Strike for a delayed missile warning. A Hunter opponent moves around the Boss, attacks with the existing melee weapon, and attempts to leave missile warning circles. Defeated Hunters respawn, and a defeated practice Boss resets so the session continues. The skill bar (keyboard) and the touch buttons show the seconds left on each skill. Pause/resume preserves the practice mode; starting a normal run clears practice state.
 
 The two practice attacks call helpers in `boss-skills.js`, and the normal chapter-three AI composes those same helpers in its original order and cooldown. Practice suppresses only the campaign threshold bombardment; normal-level Boss behavior remains parity-tested. Tests cover attack cooldowns, telegraph dodging, opponent attacks, resets, pause/resume, Debug entry and isolation from normal runs. Physical mobile control feel remains untested.
 
@@ -147,13 +150,13 @@ This replaces the Debug network test described below.
 
 ## Match rules and computer players (0.6.0 / Build51)
 
-A match is first to 3 round wins (`VoidMatch.TARGET`). After a round everyone picks 1 of 3 upgrades; the picks stay hidden until all are in, then show for 4 seconds before the next round. Upgrades last for the match. `match.js` holds the 6 Hunter and 6 Boss upgrades and what each one counters. The first card answers something the other side already owns when one is left. Online there are 30 seconds to pick, then one is chosen at random.
+A match is first to 3 round wins (`VoidMatch.TARGET`). After a round everyone picks 1 of 3 upgrades; the picks stay hidden until all are in, then show for 4 seconds before the next round. Upgrades last for the match. `match.js` holds the 10 Hunter and 10 Boss upgrades and what each one counters. The first card answers something the other side already owns when one is left. Online there are 30 seconds to pick, then one is chosen at random.
 
 Open choices live in `Arena.draft`, never in `Arena.duel`, because `duel` goes to every device. The host sends each Hunter only its own offer.
 
-Main menu, BOSS VS HUNTERS · AI: one person plays the Boss against two computer Hunters, or a Hunter with a computer teammate against a computer Boss. `ai.js` gives the bots the same commands a person has, with reaction delay and mistakes. This mode can be paused and has no time limit on picks.
+Main menu, BOSS VS HUNTERS · AI: one person plays the Boss or a Hunter, and the computer plays everyone else. `ai.js` gives the bots the same commands a person has, with reaction delay and mistakes. This mode can be paused and has no time limit on picks.
 
-Boss health is 133 against one Hunter and 304 against two, and grows each round. These numbers (`MATCH` in `core.js`) come from computer-against-computer matches, not from people.
+Boss health and skill speed follow the number of Hunters, and health grows each round. These numbers (`MATCH` in `core.js`) come from computer-against-computer matches, not from people.
 
 ## Boss shockwave
 
@@ -186,3 +189,11 @@ Figures and effects are drawn on a small canvas and enlarged, with each art pixe
 `sound.js` builds every effect with Web Audio, without files. Sound starts off and the choice is stored under `void-arena-sound`.
 
 On a touch screen, Pause → MOVE TOUCH BUTTONS edits ATTACK and JUMP over the paused fight. It uses the same saved layout as the Guide's Controls page, separately for portrait and landscape. The Boss's SLAM button still finds its own place beside them.
+
+## Playable politicians and three Hunters (0.8.0 / Build54)
+
+`characters.js` lists Trump, Biden, Xi, Khamenei, Putin and Kim. Each entry has a `hunter` kit (attack, special third attack, landing) and a `boss` kit (the three slots `volley`, `strike` and `slam`). A slot names a `kind` that `boss-skills.js` or `weapon.js` carries out, so a new politician can reuse existing kinds. Skill names, cooldowns and the character page all read the same entry. The campaign keeps its own Boss attacks and Donald.
+
+A match has one Boss and one to three Hunters. `Arena.partners` holds every Hunter after the first. Online, the host chooses the size with the MATCH button and presses START; `ai.js` plays the empty places and takes over for a Hunter who leaves. Network protocol 6 adds each player's chosen politician, so all devices need the same build.
+
+Balance was tuned with computer players only, choosing politicians at random. Expect people to find stronger and weaker ones.

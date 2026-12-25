@@ -10,10 +10,11 @@ const VoidProjectile = Object.freeze({
   },
   tickBullets(arena, dt, distance, bounds) {
     for (const bullet of arena.room.bullets) {
-      if (bullet.kind === 'homingPoop') {
+      if (bullet.kind === 'homingPoop' || bullet.seek) {
         const speed = Math.hypot(bullet.vx, bullet.vy),
-          angle = Math.atan2(arena.player.y - bullet.y, arena.player.x - bullet.x),
-          blend = dt * .7;
+          prey = arena.nearestHunter(bullet),
+          angle = Math.atan2(prey.y - bullet.y, prey.x - bullet.x),
+          blend = dt * (bullet.seek ? 1.6 : .7);
         bullet.vx = bullet.vx * (1 - blend) + Math.cos(angle) * speed * blend;
         bullet.vy = bullet.vy * (1 - blend) + Math.sin(angle) * speed * blend;
       }
@@ -33,13 +34,22 @@ const VoidProjectile = Object.freeze({
   },
   tickHazards(arena, dt, distance) {
     for (const hazard of arena.room.hazards) {
+      // A mine waits, then behaves like any other warned blast.
+      if (hazard.mine) {
+        const mine = hazard.mine;
+        mine.arm -= dt;
+        mine.life -= dt;
+        if (mine.life <= 0) { hazard.done = true; hazard.life = 0; }
+        else if (mine.arm <= 0 && arena.bodies().some(h => h.jump <= 0 && distance(hazard, h) < mine.trigger + h.r)) hazard.mine = null;
+        continue;
+      }
       hazard.t -= dt;
       if (hazard.t <= 0 && !hazard.done) {
         hazard.done = true;
         arena.effect(hazard.x, hazard.y, hazard.r, hazard.kind === 'poop' ? '#af8c65' : '#ffb17e');
-        for (const hunter of arena.bodies()) if (distance(hazard, hunter) < hazard.r + 14) arena.hurt(hunter);
-        for (const target of arena.targets()) if (target.id !== hazard.ownerId && distance(hazard, target) < hazard.r + target.r)
-          arena.damage(target, target.type === 'boss' ? 5 : 9, 'hazard');
+        if (!hazard.ally) for (const hunter of arena.bodies()) if (distance(hazard, hunter) < hazard.r + 14) arena.hurt(hunter);
+        for (const target of arena.targets()) if (target.id !== hazard.ownerId && distance(hazard, target) < hazard.r + target.r && (!arena.duel || hazard.ally))
+          arena.damage(target, hazard.ally || (target.type === 'boss' ? 5 : 9), 'hazard');
         if (hazard.kind === 'poop') arena.room.puddles.push({ x: hazard.x, y: hazard.y, r: hazard.r, life: 3.5 });
       }
       if (hazard.done) hazard.life -= dt;

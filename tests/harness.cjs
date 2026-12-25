@@ -58,7 +58,7 @@ function harness(coreOverride, options = {}) {
       tagName,
       id: '',
       children: [],
-      style: {},
+      style: { setProperty(name, value) { this[name] = value; }, getPropertyValue(name) { return this[name] || ''; } },
       attributes: {},
       dataset: {},
       listeners: {},

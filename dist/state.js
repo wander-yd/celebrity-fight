@@ -36,6 +36,15 @@ const game = new Arena(),
   };
 // Whether this device controls a Hunter in a match, online or against the computer.
 const playsHunter = () => networkTest.isClient || game.duel?.side === 'hunter';
+const attackRules = origin => VoidCast.find(origin.who)?.hunter.attack || PLAYER_ABILITIES.melee;
+const kitReach = origin => attackRules(origin).reach || attackRules(origin).range;
+// The politician this device plays on each side, and the seats against the computer.
+const chosen = { boss: 'trump', hunter: 'trump' };
+try {
+  const saved = JSON.parse(window.localStorage.getItem('void-arena-cast')) || {};
+  for (const side of ['boss', 'hunter']) chosen[side] = VoidCast.valid(saved[side], chosen[side]);
+} catch (_) {}
+const versus = { side: 'hunter', hunters: 2, others: ['random', 'random', 'random'] };
 let lastView = '',
   menuPage = 'main',
   menuNotice = '',
