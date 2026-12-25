@@ -63,6 +63,7 @@ const VoidWeapon = (() => {
           echoUsed = true;
         }
       }
+      if (!clone && arena.owns(origin, 'bounce')) arena.throwCheck(origin);
       if (!clone) arena.events.push('swing');
     }
     return Object.freeze({ beginSwing, update, attack });

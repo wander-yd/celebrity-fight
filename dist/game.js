@@ -27,6 +27,7 @@ const networkTest = VoidNetwork.create({
     hud();
   }
 });
+const aiMatch = VoidAI.createMatch(game);
 document.getElementById('network-leave').onclick = () => networkTest.leave();
 document.getElementById('network-sound').onclick = () => {
   sound = !sound;
@@ -56,6 +57,10 @@ function loop(t) {
       networkTest.sendHunterInput(command);
       touchController.acceptAttack();
     }
+    else if (aiMatch.active) {
+      aiMatch.step(dt, command);
+      if (playsHunter()) touchController.acceptAttack();
+    }
     else game.step(dt, VoidInput.simulation(command), networkTest.role === 'boss' ? networkTest.hunterInput() : null);
     networkTest.tick(dt);
     playerController.afterStep(command, previousSwing);
@@ -68,7 +73,7 @@ function loop(t) {
     return game.mode === mode && game.room === room;
   });
   syncCameraRoom();
-  if (!document.hidden && ['play', 'bossPractice', 'tutorial', 'tutorialSuccess', 'reward'].includes(game.mode)) camera.follow(game.mode === 'bossPractice' && !networkTest.isClient ? game.boss : watchedHunter(), cameraDt);
+  if (!document.hidden && ['play', 'bossPractice', 'tutorial', 'tutorialSuccess', 'reward'].includes(game.mode)) camera.follow(game.mode === 'bossPractice' && !playsHunter() ? game.boss : watchedHunter(), cameraDt);
   keyboardController.refreshAim();
   syncOverlay();
   hud();

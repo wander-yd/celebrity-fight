@@ -42,7 +42,7 @@ function updateSoundButton(id = 'sound') {
 function show(html) {
   overlay.dataset.mode = game.mode;
   // Codex pauses the game, which an online room cannot do.
-  const codex = !networkTest.isActive && !(game.mode === 'menu' && menuPage === 'lobby');
+  const codex = !networkTest.isActive && !game.duel && !(game.mode === 'menu' && menuPage === 'lobby');
   overlay.innerHTML = html + (codex ? '<div class="overlay-tools"><button type="button" class="small" id="menu-codex">Debug and guide</button></div>' : '');
   if (codex) document.getElementById('menu-codex').onclick = () => debugPanel.open();
   overlay.classList.remove('hidden');
@@ -80,10 +80,15 @@ function updateLobby(state) {
 }
 function showMenu() {
   if (menuPage === 'multiplayer') {
-    show('<h2>Multiplayer</h2><p>Each player uses their own device. The host plays the Boss. One or two friends join and play the Hunters.</p><p id="menu-notice" class="menu-notice" role="alert"></p><div class="menu-list"><button class="primary" id="host-room">HOST A ROOM</button><button class="small" id="join-room">JOIN A ROOM</button><button class="small" id="menu-back">BACK</button></div>');
+    show('<h2>Multiplayer</h2><p>Each player uses their own device. The host plays the Boss. One or two friends join and play the Hunters. First to 3 rounds wins.</p><p id="menu-notice" class="menu-notice" role="alert"></p><div class="menu-list"><button class="primary" id="host-room">HOST A ROOM</button><button class="small" id="join-room">JOIN A ROOM</button><button class="small" id="menu-back">BACK</button></div>');
     document.getElementById('menu-notice').textContent = menuNotice;
     menuButton('host-room', () => { openMenu('lobby'); networkTest.host(); });
     menuButton('join-room', () => openMenu('join'));
+    menuButton('menu-back', () => openMenu('main'));
+  } else if (menuPage === 'ai') {
+    show('<h2>Boss vs Hunters</h2><p>You pick a side and the computer plays everyone else. First to 3 rounds wins.</p><div class="menu-list"><button class="primary" id="ai-boss">PLAY THE BOSS</button><button class="primary" id="ai-hunter">PLAY A HUNTER</button><button class="small" id="menu-back">BACK</button></div>');
+    button('ai-boss', () => aiMatch.start('boss'));
+    button('ai-hunter', () => aiMatch.start('hunter'));
     menuButton('menu-back', () => openMenu('main'));
   } else if (menuPage === 'join') {
     show('<h2>Join a room</h2><p>You play a Hunter.</p><form id="join-form" class="join-form"><label for="join-code">Room code</label><input id="join-code" class="room-code" type="text" maxlength="9" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="ABCDE"><p id="lobby-status" class="menu-notice" role="alert"></p><button type="submit" class="primary">JOIN</button></form><button class="small menu-single" id="menu-back">BACK</button>');
@@ -106,24 +111,72 @@ function showMenu() {
       if (status) status.textContent = done ? 'Code copied. Send it to your friends.' : 'Could not copy. Read the code out instead.';
     };
   } else {
-    show('<h2 class="menu-title"><span>The</span>Donald</h2><div class="menu-list"><button class="small" id="tutorial">TUTORIAL</button><button class="primary" id="start">SINGLE PLAYER</button><button class="small" id="multiplayer">MULTIPLAYER</button></div><ul class="key-hints" id="control-hint">' + keyHints() + '</ul>');
+    show('<h2 class="menu-title"><span>The</span>Donald</h2><div class="menu-list"><button class="small" id="tutorial">TUTORIAL</button><button class="primary" id="start">SINGLE PLAYER</button><button class="small" id="versus-ai">BOSS VS HUNTERS · AI</button><button class="small" id="multiplayer">MULTIPLAYER</button></div><ul class="key-hints" id="control-hint">' + keyHints() + '</ul>');
     button('tutorial', () => {
       game.taught = false;
       game.start();
     });
     button('start', () => game.skipLesson());
     menuButton('multiplayer', () => openMenu('multiplayer'));
+    menuButton('versus-ai', () => openMenu('ai'));
   }
 }
+// --- Match screens ---
+const mySide = () => playsHunter() ? 'hunter' : 'boss';
+const upgradeIcons = ids => (ids || []).map(id => VoidMatch.find(id)?.icon || '').join(' ');
+// This player's own secret choices; another player's are never shown before the reveal.
+function myDraft() {
+  if (game.duel?.phase !== 'draft') return null;
+  if (networkTest.isClient) return networkTest.draft;
+  const who = playsHunter() ? game.player.slot : 'boss', offer = game.draft?.offers[who];
+  return offer ? { offer, mine: game.draft.picks[who] || null } : null;
+}
+function scoreLine() {
+  const { wins } = game.duel, mine = wins[mySide()], theirs = wins[playsHunter() ? 'boss' : 'hunter'];
+  return 'YOU ' + mine + ' : ' + theirs + (playsHunter() ? ' BOSS' : game.partner ? ' HUNTERS' : ' HUNTER');
+}
+function showDraft({ offer, mine }) {
+  if (mine) {
+    show('<h2>Locked in.</h2><p id="draft-timer" class="menu-notice"></p><p>You picked <b>' + VoidMatch.find(mine).name + '</b>. Waiting for the others…</p>');
+    return;
+  }
+  const opposing = game.opposing(mySide() === 'boss' ? 'boss' : game.player.slot);
+  show('<h2>Pick one <em>in secret.</em></h2><p>' + scoreLine() + ' · Everyone sees the picks once all players have chosen.</p><p id="draft-timer" class="menu-notice"></p><div class="choices">' + offer.map((id, i) => {
+    const u = VoidMatch.find(id), counter = u.counters.filter(c => opposing.includes(c)).map(c => VoidMatch.find(c).name);
+    return '<button class="choice" id="pick' + i + '"><span>' + u.icon + '</span><b>' + u.name + '</b><small class="choice-action">' + u.action + '</small><small class="choice-detail">' + u.desc + '</small>' + (counter.length ? '<small class="synergy">COUNTERS ' + counter.join(', ') + '</small>' : '') + '</button>';
+  }).join('') + '</div>');
+  offer.forEach((_, i) => button('pick' + i, () => networkTest.isClient ? networkTest.choose(i) : game.choose(playsHunter() ? game.player.slot : 'boss', i)));
+}
+function showReveal() {
+  const name = who => who === 'boss' ? playsHunter() ? 'BOSS' : 'BOSS (YOU)' : (game.partner ? 'HUNTER ' + (who + 1) : 'HUNTER') + (playsHunter() && who === game.player.slot ? ' (YOU)' : '');
+  show('<h2>The picks</h2><div class="reveal">' + game.duel.reveal.map(({ who, id }) => {
+    const u = VoidMatch.find(id);
+    return '<div class="reveal-pick' + (who === 'boss' ? ' reveal-boss' : '') + '"><small>' + name(who) + '</small><b>' + u.icon + ' ' + u.name + '</b><span>' + u.action + '</span></div>';
+  }).join('') + '</div><p>Round ' + (game.duel.round + 1) + ' starts in a moment.</p>');
+}
 function showDuelResult() {
-  const won = game.duel.winner === networkTest.role,
-    host = networkTest.role === 'boss';
-  show('<h2>' + (won ? 'You win.' : 'You lose.') + '</h2><p>' + (game.duel.winner === 'boss' ? 'The Boss wins the match.' : game.partner ? 'The Hunters win the match.' : 'The Hunter wins the match.') + '</p>' + (host ? '' : '<p>Waiting for the host to start another match.</p>') + '<div class="menu-list">' + (host ? '<button class="primary" id="rematch">PLAY AGAIN</button>' : '') + '<button class="small" id="duel-leave">LEAVE</button></div>');
+  const { champion, wins, side } = game.duel, won = champion === mySide(), host = networkTest.role === 'boss';
+  show('<h2>' + (won ? 'You win.' : 'You lose.') + '</h2><p>' + (champion === 'boss' ? 'The Boss wins the match' : game.partner ? 'The Hunters win the match' : 'The Hunter wins the match') + ', ' + Math.max(wins.boss, wins.hunter) + ' rounds to ' + Math.min(wins.boss, wins.hunter) + '.</p>' + (host || side ? '' : '<p>Waiting for the host to start another match.</p>') + '<div class="menu-list">' + (host || side ? '<button class="primary" id="rematch">PLAY AGAIN</button>' : '') + (side ? '<button class="small" id="switch-side">PLAY ' + (side === 'boss' ? 'A HUNTER' : 'THE BOSS') + '</button>' : '') + '<button class="small" id="duel-leave">' + (side ? 'MENU' : 'LEAVE') + '</button></div>');
+  if (side) {
+    button('rematch', () => aiMatch.start(side));
+    button('switch-side', () => aiMatch.start(side === 'boss' ? 'hunter' : 'boss'));
+    menuButton('duel-leave', returnToMenu);
+    return;
+  }
   if (host) button('rematch', () => networkTest.start());
   menuButton('duel-leave', () => networkTest.leave());
 }
+// The match screen to show now, or null while fighting or paused.
+function matchView() {
+  const duel = game.duel;
+  if (!duel || game.mode !== 'bossPractice') return null;
+  if (duel.champion) return 'duel:' + duel.champion;
+  if (duel.phase === 'reveal') return 'reveal:' + duel.round;
+  const draft = myDraft();
+  return draft ? 'draft:' + duel.round + ':' + (draft.mine || '') : null;
+}
 function syncOverlay() {
-  const view = game.mode === 'menu' ? 'menu:' + menuPage : game.duel?.winner ? 'duel:' + game.duel.winner : game.mode;
+  const view = game.mode === 'menu' ? 'menu:' + menuPage : matchView() || game.mode;
   if (lastView === view) return;
   lastView = view;
   document.getElementById('game-stage').dataset.screen = game.mode === 'menu' ? 'menu' : 'arena';
@@ -132,8 +185,10 @@ function syncOverlay() {
   fitArena();
   release();
   syncTouchControls();
-  if (view.startsWith('duel:')) {
-    showDuelResult();
+  if (matchView()) {
+    if (view.startsWith('duel:')) showDuelResult();
+    else if (view.startsWith('reveal:')) showReveal();
+    else showDraft(myDraft());
     return;
   }
   if (['play', 'bossPractice', 'tutorial', 'tutorialSuccess', 'reward', 'debug'].includes(game.mode)) {
@@ -151,10 +206,11 @@ function syncOverlay() {
     show('<h2>Practice complete</h2><button class="primary icon-button" id="lessonDone" aria-label="Play" title="Play">' + uiIcon('play') + ' PLAY</button>');
     button('lessonDone', () => game.newRun());
   } else if (game.mode === 'paused') {
-    show('<div class="pause-primary"><h2>Paused</h2><button class="primary" id="resume" aria-label="Resume" title="Resume">RESUME</button></div><p class="pause-summary">Level ' + game.chapter + ' / 3 · Score ' + game.score + ' · ' + Math.floor(game.time) + ' seconds</p><details class="pause-section" id="pause-controls"><summary>Controls &amp; help</summary><p id="controls-help-text"></p></details><details class="pause-section" id="pause-build"><summary>Your build · ' + game.items.length + ' upgrades</summary><div class="pause-build">' + buildDetails() + '</div></details><div class="pause-settings"><button class="small icon-button" id="sound" aria-label="Mute sound" title="Mute sound"></button><button class="small restart-button" id="restart" aria-label="Restart run" title="Restart run">' + uiIcon('restart') + ' RESTART</button><button class="small" id="to-menu">MENU</button></div>');
+    const mine = game.duel && (playsHunter() ? game.player.items : game.duel.bossItems);
+    show('<div class="pause-primary"><h2>Paused</h2><button class="primary" id="resume" aria-label="Resume" title="Resume">RESUME</button></div><p class="pause-summary">' + (game.duel ? 'Round ' + game.duel.round + ' · ' + scoreLine() : 'Level ' + game.chapter + ' / 3 · Score ' + game.score + ' · ' + Math.floor(game.time) + ' seconds') + '</p><details class="pause-section" id="pause-controls"><summary>Controls &amp; help</summary><p id="controls-help-text"></p></details><details class="pause-section" id="pause-build"><summary>Your build · ' + (mine || game.items).length + ' upgrades</summary><div class="pause-build">' + (mine ? mine.map(id => VoidMatch.find(id)).map(u => '<div class="pause-item"><b>' + u.icon + ' ' + u.name + '</b><p>' + u.action + '. ' + u.desc + '</p></div>').join('') || '<p>No upgrades selected yet.</p>' : buildDetails()) + '</div></details><div class="pause-settings"><button class="small icon-button" id="sound" aria-label="Mute sound" title="Mute sound"></button><button class="small restart-button" id="restart" aria-label="Restart run" title="Restart run">' + uiIcon('restart') + ' RESTART</button><button class="small" id="to-menu">MENU</button></div>');
     menuButton('to-menu', returnToMenu);
     button('resume', () => game.pause());
-    button('restart', () => game.newRun());
+    button('restart', () => game.duel?.side ? aiMatch.start(game.duel.side) : game.newRun());
     document.getElementById('resume').focus();
     updateSoundButton();
     document.getElementById('sound').onclick = () => {
@@ -197,19 +253,19 @@ function hud() {
   document.getElementById('debug-status').hidden = !game.debugInvincible;
   document.getElementById('health').style.color = heartFlash > 0 ? '#fff3dd' : '#ff6a61';
   const equipped = game.items.map(id => UPGRADES.find(u => u.id === id));
-  setHudText('equipped', networkTest.role === 'boss' ? game.partner ? 'HUNTER 1' : 'HUNTER HEALTH' : equipped.length ? equipped.map(u => u.icon).join('  ') : '');
+  setHudText('equipped', game.duel ? playsHunter() ? upgradeIcons(p.items) : (game.partner ? 'HUNTER 1 ' : 'HUNTER ') + upgradeIcons(p.items) : equipped.length ? equipped.map(u => u.icon).join('  ') : '');
   document.getElementById('equipped').title = equipped.map(u => u.name).join(', ');
   setHudText('health', game.debugInvincible ? '∞ HEARTS' : '♥ '.repeat(Math.max(0, p.hp)) + '♡ '.repeat(Math.max(0, p.maxhp - p.hp)));
   const mate = document.getElementById('partner-health');
   mate.hidden = !game.partner;
   if (game.partner) {
-    const hearts = Math.max(0, game.partner.hp), name = networkTest.isClient ? 'TEAMMATE' : 'HUNTER 2',
+    const hearts = Math.max(0, game.partner.hp), name = (playsHunter() ? 'TEAMMATE' : 'HUNTER 2') + ' ' + upgradeIcons(game.partner.items),
       view = (hearts ? '♥ '.repeat(hearts) + '♡ '.repeat(game.partner.maxhp - hearts) : '') + '<b>' + name + (hearts ? '' : ' DOWN') + '</b>';
     if (mate.dataset.view !== view) mate.innerHTML = mate.dataset.view = view;
   }
-  setHudText('chapter-label', tutorial ? '' : game.duel ? 'ONLINE MATCH' : game.mode === 'bossPractice' ? 'BOSS PRACTICE' : 'LEVEL ' + game.chapter + ' / ' + THEMES.length);
-  setHudText('wave-label', tutorial ? '' : game.duel ? networkTest.isClient ? game.partner ? 'YOU ARE HUNTER ' + (game.player.slot + 1) : 'YOU ARE THE HUNTER' : 'YOU ARE THE BOSS' : game.mode === 'bossPractice' ? 'TRAINING HUNTER' : game.mode === 'reward' ? '' : boss ? 'MINIONS ' + game.remaining() : 'ENEMIES ' + game.spawned + ' / ' + game.waveTotal);
-  setHudText('boss-label', game.duel ? boss.name : game.mode === 'bossPractice' ? 'Khamenei · Volley: click / Strike: SPACE' : game.mode === 'reward' ? 'ARENA CLEAR' : boss ? boss.dead ? 'BOSS DOWN · ENEMIES LEFT: ' + game.remaining() : bossName(game.theme) + (boss.hp < boss.maxhp * .5 ? ' / ENRAGED' : '') : tutorial ? 'PRACTICE' : 'NEXT: ' + bossName(game.theme));
+  setHudText('chapter-label', tutorial ? '' : game.duel ? 'ROUND ' + game.duel.round : game.mode === 'bossPractice' ? 'BOSS PRACTICE' : 'LEVEL ' + game.chapter + ' / ' + THEMES.length);
+  setHudText('wave-label', tutorial ? '' : game.duel ? scoreLine() : game.mode === 'bossPractice' ? 'TRAINING HUNTER' : game.mode === 'reward' ? '' : boss ? 'MINIONS ' + game.remaining() : 'ENEMIES ' + game.spawned + ' / ' + game.waveTotal);
+  setHudText('boss-label', game.duel ? (boss.name + ' ' + upgradeIcons(game.duel.bossItems)).trim() : game.mode === 'bossPractice' ? 'Khamenei · Volley: click / Strike: SPACE' : game.mode === 'reward' ? 'ARENA CLEAR' : boss ? boss.dead ? 'BOSS DOWN · ENEMIES LEFT: ' + game.remaining() : bossName(game.theme) + (boss.hp < boss.maxhp * .5 ? ' / ENRAGED' : '') : tutorial ? 'PRACTICE' : 'NEXT: ' + bossName(game.theme));
   const meter = document.getElementById('boss-meter'),
     // Before the Boss arrives, the same bar fills as the wave spawns.
     percent = boss ? Math.max(0, boss.hp / boss.maxhp * 100) : game.spawned / game.waveTotal * 100;
@@ -221,7 +277,7 @@ function hud() {
   updateBossIntro();
   setHudText('jumptext', p.jumpCd > 0 ? 'Jump ready in ' + p.jumpCd.toFixed(1) + ' seconds' : 'Jump ready');
   const jump = document.getElementById('jump');
-  const practice = game.mode === 'bossPractice' && !networkTest.isClient,
+  const practice = game.mode === 'bossPractice' && !playsHunter(),
     jumpCd = practice ? game.practiceCooldowns?.strike || 0 : p.jumpCd,
     jumpReady = practice ? 3.8 : PLAYER_ABILITIES.jump.cooldown,
     attackCd = practice ? game.practiceCooldowns?.volley || 0 : 0;
@@ -242,9 +298,11 @@ function hud() {
   updateTutorialInstruction();
   const message = document.getElementById('arena-message');
   const countdown = game.duel && !game.duel.winner ? Math.ceil(game.duel.countdown) : 0;
-  const down = networkTest.isClient && !!game.partner && !game.duel?.winner && p.hp <= 0 && game.partner.hp > 0;
+  const timer = document.getElementById('draft-timer');
+  if (timer) setHudText('draft-timer', game.duel?.phase === 'draft' && !game.duel.side ? Math.ceil(game.duel.timer) + ' seconds left' : '');
+  const down = playsHunter() && !!game.partner && !game.duel?.winner && p.hp <= 0 && game.partner.hp > 0;
   message.hidden = !(countdown || down || game.messageTime > 0 && ['play', 'bossPractice'].includes(game.mode) && !introShown());
-  if (!message.hidden) setHudText('arena-message', countdown ? 'FIGHT IN ' + countdown : down ? 'YOU ARE DOWN · YOUR TEAMMATE FIGHTS ON' : game.message);
+  if (!message.hidden) setHudText('arena-message', countdown ? 'ROUND ' + game.duel.round + ' IN ' + countdown : down ? 'YOU ARE DOWN · TEAMMATE FIGHTS ON' : game.message);
   const prompt = document.getElementById('arena-prompt');
   prompt.hidden = game.mode !== 'reward';
   if (!prompt.hidden) setHudText('arena-prompt', game.prompt());
@@ -350,7 +408,7 @@ function updateTutorialInstruction() {
 }
 
 function controlDescription() {
-  if (game.mode === 'bossPractice' && networkTest.isActive && networkTest.isClient) return inputMode === 'touch' ? 'Left stick: move · Hold ATTACK: auto aim · Drag ATTACK: manual aim · JUMP: dodge and stomp' : 'WASD / arrows: move · Mouse: aim + hold click to attack · SPACE: dodge and stomp';
+  if (game.mode === 'bossPractice' && playsHunter()) return inputMode === 'touch' ? 'Left stick: move · Hold ATTACK: auto aim · Drag ATTACK: manual aim · JUMP: dodge and stomp' : 'WASD / arrows: move · Mouse: aim + hold click to attack · SPACE: dodge and stomp';
   if (game.mode === 'bossPractice' && networkTest.isActive) return inputMode === 'touch' ? 'Left stick: move Boss · VOLLEY: radial shots · STRIKE: warned missile · SLAM: close shockwave' : 'WASD / arrows: move Boss · Hold click: radial volley · SPACE: warned missile strike · E: close shockwave';
   if (game.mode === 'bossPractice') return inputMode === 'touch' ? 'Left stick: move Boss · VOLLEY: radial shots · STRIKE: warned missile · SLAM: close shockwave' : 'WASD / arrows: move Boss · Hold click: radial volley · SPACE: warned missile strike · E: close shockwave · P / ESC: pause';
   return inputMode === 'touch' ? 'Left stick: move · Hold ATTACK: auto aim · Drag ATTACK: manual aim · JUMP: jump' : 'WASD / arrows: move · Mouse: aim + hold click to attack · SPACE: jump · P / ESC: pause';

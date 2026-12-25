@@ -27,13 +27,16 @@ const VoidBossSkills = Object.freeze({
       slam.hits.push(slot);
       arena.hurt(hunter);
     });
-    if (slam.r >= rules.reach) arena.bossSlam = null;
+    if (slam.r < rules.reach) return;
+    if (!slam.again) { arena.bossSlam = null; return; }
+    Object.assign(slam, { again: false, r: boss.r, hits: [] });
+    arena.events.push('slam');
   },
   // These two chapter-three moves are also exposed separately in Debug's
   // Boss Practice. `fire` composes them in the same order for normal AI play.
   practiceVolley(arena, boss) {
     const enraged = boss.hp < boss.maxhp * .5,
-      count = enraged ? 14 : 10;
+      count = Math.round((enraged ? 14 : 10) * (arena.bossOwns('spray') ? 1.3 : 1));
     for (let i = 0; i < count; i++) arena.bullet(boss, i * Math.PI * 2 / count + boss.age * .5, 155);
   },
   practiceStrike(arena, boss, target) {

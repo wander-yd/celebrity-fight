@@ -92,10 +92,14 @@ body .overlay {
   /* Title above the artwork, actions below it. */
   #game-stage[data-screen="menu"] .menu-title { margin:0 0 auto; padding-top:4vh; font-size:clamp(46px,15vw,104px) !important; }
   #game-stage[data-screen="menu"] .overlay > :first-child:not(.menu-title) { margin-top:auto; }
+  #game-stage[data-screen="menu"] .overlay:has(#ai-boss) > h2 { margin:0 0 auto; padding-top:4vh; }
   #game-stage[data-screen="menu"] .overlay > :last-child { margin-bottom:0; }
+  /* Clear of the sound and leave buttons. */
+  .overlay:has(#draft-timer) { padding-top:max(70px,env(safe-area-inset-top)); }
   #game-stage[data-screen="menu"] .overlay-tools { margin-top:8px; }
   #game-stage[data-screen="menu"] .overlay:has(.room-code),
-  #game-stage[data-screen="menu"] .overlay:has(#host-room) { background:linear-gradient(#0f1a3000 30%,var(--ink) 56%); }
+  #game-stage[data-screen="menu"] .overlay:has(#host-room),
+  #game-stage[data-screen="menu"] .overlay:has(#ai-boss) { background:linear-gradient(#0f1a3000 30%,var(--ink) 56%); }
 }
 .join-form { width:min(100%,300px); gap:12px; }
 .join-form label { color:var(--paper-dim); font-size:16px; }
@@ -164,6 +168,14 @@ body .overlay {
   .arena-message { top:78px; }
   .arena-instruction { top:auto; bottom:14px; }
 }
+
+/* Match: the picks both sides made, shown together. */
+.reveal { display:flex; flex-wrap:wrap; justify-content:center; gap:14px; margin:14px 0; max-width:900px; }
+.reveal-pick { flex:1 1 200px; max-width:280px; padding:14px 16px; border-radius:8px; background:var(--paper); color:#465070; text-align:left; }
+.reveal-pick small { display:block; color:#1f5a3c; font:700 15px/1.3 var(--text); }
+.reveal-pick b { display:block; margin:6px 0; color:#1b2540; font:400 20px/1.15 var(--slab); }
+.reveal-pick span { font-size:16px; line-height:1.3; }
+.reveal-boss small { color:#a8232c; }
 
 /* Boss entrance: a poster strip that never blocks input and leaves the fighters visible. */
 .boss-intro {

@@ -3,10 +3,24 @@
 // Human-maintained release history. Dates use Asia/Kuala_Lumpur.
 // Current publication resolves by projectId + version; exact historical IDs are filled next release.
 const VoidReleases = Object.freeze({
-  "currentVersion": 50,
-  "displayVersion": "0.5.1",
+  "currentVersion": 51,
+  "displayVersion": "0.6.0",
   "projectId": "appgprj_6ad740f9f07081918e87fce2aa1f3a9f",
   "entries": [
+    {
+      "version": 51,
+      "displayVersion": "0.6.0",
+      "date": "2026-12-25",
+      "type": "Match",
+      "title": "First to three rounds, and computer players",
+      "changes": [
+        "Boss against Hunters is now first to 3 round wins, online and against the computer.",
+        "Between rounds everyone secretly picks 1 of 3 upgrades, then all picks are shown. There are 6 for Hunters and 6 for the Boss, and the first card answers something the other side owns when it can.",
+        "BOSS VS HUNTERS · AI in the main menu: play the Boss against 2 computer Hunters, or a Hunter with a computer teammate.",
+        "Boss health depends on the number of Hunters and grows each round. Online, everyone needs this build."
+      ],
+      "verification": "Automated regressions passed. Numbers were tuned with computer players on both sides, not yet with people."
+    },
     {
       "version": 50,
       "displayVersion": "0.5.1",
@@ -21,7 +35,8 @@ const VoidReleases = Object.freeze({
         "Playing the Boss, E or SLAM sends out a close shockwave. The Hunter jumps it, stays out of reach, or stomps the Boss during the warning.",
         "Up to two friends can join a room: 1 Boss against 2 Hunters. A downed Hunter watches the teammate, and the Boss wins when both are down."
       ],
-      "verification": "Automated regressions passed. Layouts were checked at desktop, phone portrait and phone landscape sizes in an emulated browser. Real phones still need a playtest."
+      "verification": "Automated regressions passed. Layouts were checked at desktop, phone portrait and phone landscape sizes in an emulated browser. Real phones still need a playtest.",
+      "commitSha": "f47433d017cedb2e23314754669b8e63dff792f3"
     },
     {
       "version": 49,

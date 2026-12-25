@@ -5,7 +5,7 @@ const { harness } = require('./harness.cjs');
 let now = 1000;
 const env = { performance: { now: () => now }, setTimeout: () => 0, clearTimeout() {} };
 vm.createContext(env);
-for (const file of ['weapon.js', 'pickup.js', 'actor-state.js', 'projectile.js', 'effects.js', 'boss-skills.js', 'core.js', 'controller.js', 'transport.js', 'network.js']) {
+for (const file of ['weapon.js', 'pickup.js', 'actor-state.js', 'projectile.js', 'effects.js', 'boss-skills.js', 'match.js', 'core.js', 'controller.js', 'transport.js', 'network.js']) {
   vm.runInContext(fs.readFileSync('dist/' + file, 'utf8'), env, { filename: file });
 }
 const { Arena, PLAYER_ABILITIES } = env.VoidArena;
@@ -402,4 +402,30 @@ const near = (a, b) => Math.hypot(a.x - b.x, a.y - b.y) < 6;
   assert.equal(boss.net.start(), true);
   boss.net.leave();
   pass('friends can leave and rejoin the lobby');
+}
+{
+  const match = trio(), { boss, hunters: [one, two] } = match, host = boss.game;
+  host.damage(host.boss, 9999);
+  play(match, 170);
+  assert.equal(host.duel.phase, 'draft');
+  const offers = host.draft.offers;
+  assert.deepEqual([...one.net.draft.offer], [...offers[0]]);
+  assert.deepEqual([...two.net.draft.offer], [...offers[1]], 'each Hunter sees only its own choices');
+  assert.equal(two.game.draft, null);
+  two.net.choose(1);
+  two.net.choose(2);
+  play(match, 4);
+  assert.equal(two.net.draft.mine, offers[1][1], 'the first pick counts');
+  assert.equal(one.net.draft.mine, null);
+  assert.ok(!JSON.stringify(one.game.duel).includes(offers[1][1]), 'the other device cannot see it yet');
+  one.net.choose(0);
+  host.choose('boss', 0);
+  play(match, 4);
+  assert.ok([boss, one, two].every(d => d.game.duel.phase === 'reveal' && d.game.duel.reveal.length === 3));
+  play(match, 250);
+  assert.ok([boss, one, two].every(d => d.game.duel.round === 2 && d.game.duel.wins.hunter === 1));
+  assert.deepEqual([...two.game.player.items], [offers[1][1]]);
+  assert.deepEqual([...one.game.partner.items], [offers[1][1]]);
+  boss.net.leave();
+  pass('online rounds: secret picks per device, shared reveal, upgrades carried over');
 }
