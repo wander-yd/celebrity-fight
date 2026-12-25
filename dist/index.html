@@ -5,7 +5,8 @@
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <meta name="description" content="A cartoon dollar-stack roguelite with three arenas, chasing bosses and synergistic builds.">
     <title>The Donald — Void Arena</title>
-    <link rel="stylesheet" href="styles.css?v=49">
+    <link rel="stylesheet" href="styles.css?v=50">
+    <link rel="stylesheet" href="theme.css?v=50">
   </head>
   <body>
     <main>
@@ -20,7 +21,6 @@
               <button id="pause" class="small icon-button" aria-label="Pause or resume" title="Pause or resume"><svg class="ui-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M8 5v14M16 5v14" stroke-width="4"/></svg></button>
               <button id="debug-open" class="small" aria-label="Open Debug and Codex"><span aria-hidden="true">☷</span><span class="action-word"> CODEX</span></button>
             </nav>
-            <div class="arena-progress"><span id="chapter-label"></span><span id="wave-label"></span></div>
             <div id="arena-instruction" class="arena-instruction" hidden></div>
           </div>
           <div id="arena-viewport" class="arena-viewport">
@@ -28,6 +28,7 @@
           </div>
           <div id="boss-panel" class="boss-panel">
             <div class="boss-info">
+              <div class="arena-progress"><span id="chapter-label"></span><span id="wave-label"></span></div>
               <div id="boss-label"></div>
               <div id="boss-meter" class="boss-meter" role="progressbar" aria-label="Boss health" aria-valuemin="0" aria-valuemax="100" aria-valuenow="100" hidden><i id="boss-fill"></i></div>
             </div>
@@ -37,6 +38,10 @@
           <button type="button" class="touch" id="jump" aria-label="Jump ready" hidden>JUMP</button>
           <button type="button" class="touch" id="attack" aria-label="Hold Attack; drag to aim" hidden>ATTACK</button>
           <div id="touch-aim" aria-hidden="true" hidden></div>
+          <div id="boss-intro" class="boss-intro" hidden>
+            <canvas id="boss-intro-art" width="300" height="360" aria-hidden="true"></canvas>
+            <div><div id="boss-intro-name" class="boss-intro-name"></div><div id="boss-intro-title" class="boss-intro-title"></div></div>
+          </div>
           <div id="arena-message" class="arena-message" hidden></div>
           <div id="arena-prompt" class="arena-prompt" hidden></div>
           <div id="network-status" class="network-status" hidden aria-live="polite"><span id="network-status-text"></span><button type="button" id="network-leave">LEAVE</button></div>
@@ -48,35 +53,34 @@
     <dialog id="debug-window" class="debug-window" aria-labelledby="debug-title">
       <header class="debug-header">
         <div>
-          <div class="codex-eyebrow">THE DONALD / FIELD MANUAL</div>
           <h2 id="debug-title">Debug &amp; Codex</h2>
-          <p>Combat pauses while this window is open.</p>
         </div>
         <button type="button" id="debug-close" class="icon-button" aria-label="Close Debug and Codex" title="Close Debug and Codex"><svg class="ui-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="m6 6 12 12M18 6 6 18"/></svg></button>
       </header>
       <div id="debug-body" class="debug-body"></div>
     </dialog>
-    <script src="pickup.js?v=49"></script>
-    <script src="actor-state.js?v=49"></script>
-    <script src="effects.js?v=49"></script>
-    <script src="projectile.js?v=49"></script>
-    <script src="boss-skills.js?v=49"></script>
-    <script src="weapon.js?v=49"></script>
-    <script src="core.js?v=49"></script>
-    <script src="timing.js?v=49"></script>
-    <script src="camera.js?v=49"></script>
-    <script src="state.js?v=49"></script>
-    <script src="touch-layout.js?v=49"></script>
-    <script src="render.js?v=49"></script>
-    <script src="ui.js?v=49"></script>
-    <script src="releases.js?v=49"></script>
-    <script src="debug.js?v=49"></script>
-    <script src="controller.js?v=49"></script>
-    <script src="input-keyboard.js?v=49"></script>
-    <script src="input-touch.js?v=49"></script>
-    <script src="input.js?v=49"></script>
+    <script src="pickup.js?v=50"></script>
+    <script src="actor-state.js?v=50"></script>
+    <script src="effects.js?v=50"></script>
+    <script src="projectile.js?v=50"></script>
+    <script src="boss-skills.js?v=50"></script>
+    <script src="weapon.js?v=50"></script>
+    <script src="core.js?v=50"></script>
+    <script src="timing.js?v=50"></script>
+    <script src="camera.js?v=50"></script>
+    <script src="state.js?v=50"></script>
+    <script src="touch-layout.js?v=50"></script>
+    <script src="render.js?v=50"></script>
+    <script src="scene.js?v=50"></script>
+    <script src="ui.js?v=50"></script>
+    <script src="releases.js?v=50"></script>
+    <script src="debug.js?v=50"></script>
+    <script src="controller.js?v=50"></script>
+    <script src="input-keyboard.js?v=50"></script>
+    <script src="input-touch.js?v=50"></script>
+    <script src="input.js?v=50"></script>
     <script src="https://unpkg.com/peerjs@1.5.5/dist/peerjs.min.js" crossorigin="anonymous"></script>
-    <script src="network.js?v=49"></script>
-    <script src="game.js?v=49"></script>
+    <script src="network.js?v=50"></script>
+    <script src="game.js?v=50"></script>
   </body>
 </html>

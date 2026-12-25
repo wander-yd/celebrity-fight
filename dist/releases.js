@@ -3,10 +3,22 @@
 // Human-maintained release history. Dates use Asia/Kuala_Lumpur.
 // Current publication resolves by projectId + version; exact historical IDs are filled next release.
 const VoidReleases = Object.freeze({
-  "currentVersion": 49,
-  "displayVersion": "0.5.0",
+  "currentVersion": 50,
+  "displayVersion": "0.5.1",
   "projectId": "appgprj_6ad740f9f07081918e87fce2aa1f3a9f",
   "entries": [
+    {
+      "version": 50,
+      "displayVersion": "0.5.1",
+      "date": "2026-12-25",
+      "type": "Interface",
+      "title": "Campaign-poster redesign",
+      "changes": [
+        "New look for the main menu, combat display, pause, upgrades and results. One bar shows wave progress, then Boss health, and each Boss gets an entrance strip.",
+        "Pause and results can return to the main menu. Results keep a best score in this browser."
+      ],
+      "verification": "Automated regressions passed. Layouts were checked at desktop, phone portrait and phone landscape sizes in an emulated browser. Real phones still need a playtest."
+    },
     {
       "version": 49,
       "displayVersion": "0.5.0",

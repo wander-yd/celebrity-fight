@@ -1,0 +1,276 @@
+/* Visual identity. Colours come from Donald himself: navy suit, red tie, gold hair, paper shirt.
+   Lime stays reserved for "ready / your landing area" inside combat. Loaded after styles.css. */
+@font-face { font-family:"Campaign Slab"; src:url("fonts/alfa-slab-one-400.woff2") format("woff2"); font-display:swap; }
+@font-face { font-family:"Barlow Semi"; src:url("fonts/barlow-semi-condensed-600.woff2") format("woff2"); font-weight:400 600; font-display:swap; }
+@font-face { font-family:"Barlow Semi"; src:url("fonts/barlow-semi-condensed-700.woff2") format("woff2"); font-weight:700; font-display:swap; }
+:root {
+  --ink:#0f1a30;
+  --navy:#1e3157;
+  --line:#4a6192;
+  --paper:#f7ecd2;
+  --paper-dim:#c9cde0;
+  --red:#d93a3f;
+  --red-deep:#8f1f2b;
+  --gold:#ffd15c;
+  --slab:"Campaign Slab",Rockwell,Georgia,serif;
+  --text:"Barlow Semi","Arial Narrow",Arial,sans-serif;
+}
+body { background:var(--ink); color:var(--paper); font-family:var(--text); }
+button:focus-visible,
+.pause-section summary:focus-visible,
+.room-code:focus-visible { outline:3px solid var(--gold); outline-offset:3px; }
+
+/* Buttons: one red action per screen, everything else navy. */
+.primary,
+.overlay .small {
+  flex:none;
+  min-height:52px;
+  margin:0;
+  padding:12px 24px;
+  border:0;
+  border-radius:8px;
+  color:var(--paper);
+  font:700 18px/1.2 var(--text);
+  letter-spacing:.03em;
+}
+.primary { background:var(--red); box-shadow:0 5px 0 var(--red-deep); }
+.primary:hover { background:#e84b4d; }
+.overlay .small { background:var(--navy); box-shadow:0 5px 0 #0a1224; }
+.overlay .small:hover { background:#294274; color:var(--paper); }
+.primary:active,
+.overlay .small:active { transform:translateY(4px); box-shadow:0 1px 0 #0a1224; }
+
+/* Full-screen overlays; the arena stays faintly visible behind. */
+body .overlay {
+  inset:0;
+  max-width:none;
+  padding:max(20px,env(safe-area-inset-top)) max(20px,env(safe-area-inset-right)) max(20px,env(safe-area-inset-bottom)) max(20px,env(safe-area-inset-left));
+  border:0;
+  border-radius:0;
+  background:#0f1a30e6;
+  backdrop-filter:none;
+}
+.overlay h2 {
+  max-width:14em;
+  margin:0 0 14px;
+  font:400 clamp(34px,6vw,60px)/1.05 var(--slab);
+  letter-spacing:0;
+  text-shadow:none;
+  text-wrap:balance;
+}
+.overlay h2 em { color:var(--gold); }
+.overlay p { max-width:34em; margin:0 0 16px; color:var(--paper-dim); font-size:17px; line-height:1.45; }
+.menu-list { gap:14px; width:min(100%,300px); margin-top:8px; }
+.overlay .menu-single { width:min(100%,300px); margin-top:14px; }
+.overlay-tools { margin-top:22px; }
+.overlay .overlay-tools .small {
+  min-width:0;
+  min-height:44px;
+  padding:8px 14px;
+  background:none;
+  box-shadow:none;
+  color:var(--paper-dim);
+  font-size:15px;
+  font-weight:600;
+}
+.overlay .overlay-tools .small:hover { color:var(--gold); }
+
+/* Main menu and its online pages sit on the drawn debate stage. */
+#game-stage[data-screen="menu"] :is(.arena-toolbar,.boss-panel,.arena-message) { display:none; }
+#game-stage[data-screen="menu"] .overlay { background:none; }
+.key-hints { display:flex; flex-wrap:wrap; justify-content:center; gap:8px 16px; margin:18px 0 0; padding:0; list-style:none; color:var(--paper-dim); font-size:15px; }
+.key-hints li { display:flex; align-items:center; gap:7px; }
+.key-hints kbd { padding:3px 8px; border:1px solid var(--line); border-radius:5px; background:var(--ink); color:var(--paper); font:700 14px/1.3 var(--text); }
+.menu-title { font-size:clamp(46px,8vw,104px) !important; line-height:.92 !important; }
+.menu-title span { display:block; font-size:.42em; line-height:1.1; color:var(--gold); }
+@media (orientation:landscape) {
+  #game-stage[data-screen="menu"] .overlay { right:52%; padding-left:max(6vw,env(safe-area-inset-left)); align-items:flex-start; text-align:left; }
+  #game-stage[data-screen="menu"] .key-hints { justify-content:flex-start; }
+  .overlay .overlay-tools .small { padding-left:0; }
+}
+@media (orientation:portrait) {
+  /* Title above the artwork, actions below it. */
+  #game-stage[data-screen="menu"] .menu-title { margin:0 0 auto; padding-top:4vh; font-size:clamp(46px,15vw,104px) !important; }
+  #game-stage[data-screen="menu"] .overlay > :first-child:not(.menu-title) { margin-top:auto; }
+  #game-stage[data-screen="menu"] .overlay > :last-child { margin-bottom:0; }
+  #game-stage[data-screen="menu"] .overlay-tools { margin-top:8px; }
+  #game-stage[data-screen="menu"] .overlay:has(.room-code),
+  #game-stage[data-screen="menu"] .overlay:has(#host-room) { background:linear-gradient(#0f1a3000 30%,var(--ink) 56%); }
+}
+.join-form { width:min(100%,300px); gap:12px; }
+.join-form label { color:var(--paper-dim); font-size:16px; }
+.room-code { width:min(100%,300px); border:2px solid var(--gold); border-radius:8px; background:var(--ink); color:var(--gold); font:400 34px/1.1 var(--slab); }
+.room-code::placeholder { color:#ffd15c40; }
+.overlay .menu-notice { margin:0; color:var(--gold); }
+
+/* Combat HUD: vitals left, one progress bar in the centre, pause right. */
+.arena-toolbar,.boss-panel,.arena-message,.arena-prompt,.network-status { text-shadow:0 2px 0 var(--ink),0 0 4px var(--ink); }
+.arena-vitals #health { color:#ff6a61; font-family:Arial,sans-serif; font-size:26px; line-height:1; letter-spacing:-.08em; }
+.arena-vitals #equipped { margin-top:6px; color:var(--gold); font-size:18px; line-height:20px; }
+.arena-actions .small { background:var(--ink); border:2px solid var(--line); border-radius:8px; color:var(--paper); }
+/* Guide opens from the main menu and Pause; it used to crowd the combat view. */
+.arena-actions #debug-open { display:none; }
+.boss-panel {
+  top:max(12px,env(safe-area-inset-top));
+  bottom:auto;
+  left:50%;
+  right:auto;
+  width:min(460px,44vw);
+  padding:0;
+  transform:translateX(-50%);
+}
+.boss-info { max-width:none; }
+.arena-progress { justify-content:space-between; align-items:baseline; color:var(--paper-dim); font-size:15px; font-weight:600; line-height:20px; }
+.arena-progress span:first-child { color:var(--paper-dim); }
+.arena-progress #wave-label { font-variant-numeric:tabular-nums; }
+#boss-label { color:var(--paper); font:400 18px/1.25 var(--slab); text-align:center; }
+.boss-meter { height:14px; margin-top:4px; border:2px solid var(--ink); border-radius:7px; background:#0a1224; }
+.boss-meter i { border-radius:4px; background:var(--gold); transition:width .15s ease-out; }
+.arena-message { top:96px; font:400 22px/1.25 var(--slab); color:var(--paper); }
+.arena-prompt { bottom:max(40px,env(safe-area-inset-bottom)); font:600 18px/1.35 var(--text); color:var(--paper); }
+.arena-instruction {
+  position:fixed;
+  top:92px;
+  left:50%;
+  width:max-content;
+  max-width:min(460px,calc(100vw - 32px));
+  padding:10px 16px;
+  transform:translateX(-50%);
+  border-radius:8px;
+  background:var(--paper);
+  color:#1b2540;
+  font-size:18px;
+  font-weight:600;
+  text-align:center;
+  text-shadow:none;
+}
+.network-status { font-size:15px; }
+.network-status button { min-height:44px; border:2px solid var(--line); border-radius:8px; background:var(--ink); color:var(--paper); font:700 15px/1 var(--text); }
+.touch { font-family:var(--text); font-size:17px; font-weight:700; }
+#attack { background:#571c25; border-color:var(--gold); color:var(--paper); }
+@media (max-width:650px) {
+  .arena-vitals #health { font-size:26px; }
+  .boss-panel { top:calc(max(10px,env(safe-area-inset-top)) + 50px); width:calc(100vw - 24px); }
+  .arena-message { top:142px; }
+  .arena-instruction { top:142px; }
+}
+@media (max-height:500px) {
+  .arena-message { top:78px; }
+  .arena-instruction { top:auto; bottom:14px; }
+}
+
+/* Boss entrance: a poster strip that never blocks input and leaves the fighters visible. */
+.boss-intro {
+  position:absolute;
+  z-index:2;
+  left:0;
+  right:0;
+  bottom:12%;
+  height:min(170px,32vh);
+  display:flex;
+  align-items:center;
+  justify-content:center;
+  gap:clamp(12px,3vw,36px);
+  padding:0 20px;
+  background:var(--red);
+  border-block:6px solid var(--paper);
+  color:var(--paper);
+  pointer-events:none;
+  animation:boss-intro 2.4s cubic-bezier(.2,.9,.3,1) both;
+}
+.boss-intro canvas { flex:none; align-self:flex-end; width:auto; height:128%; }
+.boss-intro-name { font:400 clamp(28px,5.6vw,60px)/1 var(--slab); }
+.boss-intro-title { margin-top:8px; font-size:clamp(16px,2vw,22px); font-weight:700; }
+@keyframes boss-intro {
+  0% { transform:translateX(-100%); }
+  14%,84% { transform:none; }
+  100% { transform:translateX(100%); }
+}
+@media (prefers-reduced-motion:reduce) {
+  .boss-intro { animation:none; }
+  .boss-meter i { transition:none; }
+}
+@media (orientation:portrait) { .boss-intro { bottom:auto; top:190px; height:130px; } }
+
+/* Pause */
+.pause-primary { position:sticky; flex-direction:column; gap:16px; width:min(420px,100%); padding:0 0 18px; background:none; }
+.pause-primary h2 { margin:0; }
+.pause-primary .primary { width:100%; flex:none; }
+.pause-summary { margin:0 0 18px !important; font-variant-numeric:tabular-nums; }
+.pause-section { width:min(420px,100%); border:0; border-radius:8px; background:var(--navy); }
+.pause-section summary { padding:12px 16px; color:var(--paper); font-size:17px; }
+.pause-section p { color:var(--paper-dim); font-size:16px; }
+.pause-build { padding:0 16px 14px; font-size:16px; color:var(--paper-dim); }
+.pause-build p,.pause-item p { padding:0; font-size:15px; }
+.pause-item b { color:var(--gold); font-size:17px; }
+.buildsynergy { color:var(--gold); }
+.pause-settings { display:grid; grid-template-columns:repeat(3,1fr); gap:12px; width:min(420px,100%); margin:6px 0 0; }
+.overlay .pause-settings .small { display:flex; align-items:center; justify-content:center; gap:6px; min-width:0; padding:10px 4px; font-size:15px; white-space:nowrap; }
+.pause-settings .ui-icon { width:20px; height:20px; }
+.overlay[data-mode="paused"] > :first-child,
+.overlay[data-mode="upgrade"] > :first-child { margin-top:auto; }
+
+/* Keep the upgrade symbols in the interface colours where a system would swap in emoji. */
+.choice span,.arena-vitals #equipped,.codex-itemart { font-variant-emoji:text; }
+
+/* Upgrades are signed executive orders. */
+.overlay[data-mode="upgrade"] h2 { max-width:none; margin:0 0 8px; font-size:clamp(28px,4.6vw,48px); }
+.choices { max-width:1000px; gap:18px; margin:10px 0 0; }
+.choice {
+  display:flex;
+  flex-direction:column;
+  align-items:stretch;
+  justify-content:flex-start;
+  padding:20px;
+  border:0;
+  border-radius:6px;
+  border-top:8px solid var(--red);
+  background:var(--paper);
+  color:#1b2540;
+  box-shadow:0 6px 0 #0a1224;
+}
+.choice:hover { transform:translateY(-4px); }
+.choice span {
+  display:grid;
+  place-items:center;
+  width:54px;
+  height:54px;
+  margin:0 0 12px;
+  border-radius:50%;
+  background:var(--red);
+  color:var(--paper);
+  font-size:28px;
+  line-height:1;
+}
+.choice b { display:block; color:#1b2540; font:400 21px/1.15 var(--slab); }
+.choice .choice-action { margin:8px 0; color:#a8232c; font-size:17px; line-height:1.3; }
+.choice .choice-detail { margin:0; color:#465070; font-size:16px; line-height:1.35; }
+.choice .synergy { margin-top:10px; padding-top:10px; border-top:1px solid #1b254033; color:#1f5a3c; font-size:15px; line-height:1.35; }
+@media (max-width:650px) {
+  .choices { gap:14px; }
+  .choice { position:relative; min-height:0; padding:14px 14px 14px 78px; }
+  .choice span { position:absolute; left:14px; top:14px; width:50px; height:50px; }
+}
+@media (max-height:500px) {
+  body .overlay { padding-top:max(12px,env(safe-area-inset-top)); padding-bottom:max(14px,env(safe-area-inset-bottom)); }
+  .overlay h2 { font-size:34px; margin-bottom:8px; }
+  .menu-title { font-size:46px !important; }
+  .overlay p { margin-bottom:8px; font-size:16px; }
+  .menu-list { gap:11px; }
+  .primary,.overlay .small { min-height:46px; padding:8px 18px; }
+  .key-hints { margin-top:14px; }
+  .overlay-tools,.overlay[data-mode="menu"] .overlay-tools { margin-top:4px; }
+  .choices { gap:12px; margin-top:4px; }
+  .choice { position:relative; padding:12px; }
+  .choice span { position:absolute; right:10px; top:10px; width:36px; height:36px; margin:0; font-size:20px; }
+  .boss-intro { height:92px; bottom:10px; }
+  .choice b { padding-right:44px; font-size:18px; min-height:2.3em; }
+  .choice .choice-action { margin:6px 0; font-size:15px; }
+  .choice .choice-detail { font-size:14px; line-height:1.3; }
+}
+
+/* Result */
+.result-stats { display:flex; flex-wrap:wrap; justify-content:center; gap:10px 34px; margin:6px 0 22px; }
+.result-stats dt { color:var(--paper-dim); font-size:16px; }
+.result-stats dd { margin:2px 0 0; font:400 30px/1.1 var(--slab); font-variant-numeric:tabular-nums; }
+.result-best { color:var(--gold); }

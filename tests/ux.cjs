@@ -72,7 +72,7 @@ test('Pause puts Resume before collapsed Controls and Build, with keyboard focus
 test('HUD keeps readable health and Boss health without a following jump caption', () => {
   const h = start();
   h.run('game.debugJump(2,true);game.boss.hp=77.5;game.player.hp=3;game.player.jumpCd=.75;hud()');
-  assert.equal(h.el('chapter-label').textContent, '02 / xijinping');
+  assert.equal(h.el('chapter-label').textContent, 'LEVEL 2 / 3');
   assert.equal(h.el('health').textContent, '♥ ♥ ♥ ♡ ♡ ♡ ');
   assert.equal(h.el('boss-meter').hidden, false);
   assert.equal(h.el('boss-meter').getAttribute('aria-valuenow'), '50');
@@ -296,7 +296,7 @@ test('icon controls retain accessible names, sound state and restart behavior wi
   h.click('resume');
   h.run("game.mode='dead';game.score=123;syncOverlay()");
   assert.ok(!h.el('overlay').innerHTML.includes('Keep moving. Mind your melee range.'));
-  assert.ok(h.el('overlay').innerHTML.includes('Score 123'));
+  assert.ok(h.el('overlay').innerHTML.includes('<dt>Score</dt><dd>123</dd>'));
   assert.equal(h.el('again').getAttribute('aria-label'), 'Restart run');
   h.click('again');
   assert.equal(h.run('game.mode'), 'play');
@@ -375,5 +375,55 @@ test('rotation at every corner keeps Donald inside the new view immediately', ()
       assert.ok(pos.x >= 0 && pos.x <= w && pos.y >= 0 && pos.y <= height, 'player cropped on rotation');
     }
   }
+});
+test('one centre bar shows wave progress, then Boss health', () => {
+  const h = start();
+  h.run('game.spawned=5;game.waveTotal=20;hud()');
+  assert.equal(h.el('boss-fill').style.width, '25%');
+  assert.equal(h.el('boss-meter').getAttribute('aria-label'), 'Wave progress');
+  h.run('game.debugJump(2,true);game.boss.hp=game.boss.maxhp/2;hud()');
+  assert.equal(h.el('boss-fill').style.width, '50%');
+  assert.equal(h.el('boss-meter').getAttribute('aria-label'), 'Boss health');
+  assert.equal(h.el('boss-label').textContent, 'XI JINPING');
+});
+test('each Boss gets one timed entrance that never pauses play', () => {
+  const h = start();
+  h.run('hud()');
+  assert.equal(h.el('boss-intro').hidden, true);
+  for (const level of [1, 2, 3]) {
+    h.run(`game.debugJump(${level},true);hud()`);
+    assert.equal(h.el('boss-intro').hidden, false);
+    assert.equal(h.run('game.mode'), 'play');
+    h.run('game.time+=2.5;hud()');
+    assert.equal(h.el('boss-intro').hidden, true);
+    h.run('hud()');
+    assert.equal(h.el('boss-intro').hidden, true);
+  }
+});
+test('Pause and results return to the menu; best score persists and ignores infinite hearts', () => {
+  const values = new Map(), storage = { getItem: k => values.get(k) ?? null, setItem: (k, v) => values.set(k, v) };
+  const h = start({ storage });
+  h.click('pause');
+  h.click('to-menu');
+  assert.equal(h.run('game.mode'), 'menu');
+  assert.ok(h.el('start'));
+  const finish = (score, infinite) => {
+    h.click('start');
+    h.run(`game.debugInvincible=${infinite};game.score=${score};game.mode='dead';syncOverlay()`);
+    const html = h.el('overlay').innerHTML;
+    h.click('to-menu');
+    return html;
+  };
+  assert.ok(finish(50, false).includes('New best!'));
+  assert.ok(!finish(40, false).includes('New best!'));
+  assert.ok(!finish(900, true).includes('New best!'));
+  assert.equal(values.get('void-arena-best'), '50');
+});
+test('menu key hints show only the current device', () => {
+  const h = harness();
+  assert.ok(h.el('control-hint').innerHTML.includes('WASD'));
+  h.run("setInputMode('touch')");
+  assert.ok(!h.el('control-hint').innerHTML.includes('WASD'));
+  assert.ok(h.el('control-hint').innerHTML.includes('ATTACK'));
 });
 console.log(`${passed} UI/UX scenario groups passed. Geometry/DOM checks are fixtures, not browser layout/device verification.`);

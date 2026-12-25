@@ -361,29 +361,17 @@ function draw() {
   ctx.clearRect(0, 0, camera.width, camera.height);
   ctx.fillStyle = '#000';
   ctx.fillRect(0, 0, camera.width, camera.height);
+  if (g.mode === 'menu') {
+    VoidScene.drawMenu(cameraStamp ?? 0);
+    return;
+  }
   ctx.save();
   ctx.translate(camera.width / 2, camera.height / 2);
   ctx.scale(camera.scale, camera.scale);
   ctx.translate(-camera.x, -camera.y);
   ctx.fillStyle = theme.floor;
   ctx.fillRect(ARENA.left, ARENA.top, ARENA.size, ARENA.size);
-  ctx.strokeStyle = theme.grid;
-  ctx.lineWidth = 1;
-  for (let x = ARENA.left + 32; x < ARENA.right; x += 32) {
-    ctx.beginPath();
-    ctx.moveTo(x, ARENA.top);
-    ctx.lineTo(x, ARENA.bottom);
-    ctx.stroke();
-  }
-  for (let y = ARENA.top + 32; y < ARENA.bottom; y += 32) {
-    ctx.beginPath();
-    ctx.moveTo(ARENA.left, y);
-    ctx.lineTo(ARENA.right, y);
-    ctx.stroke();
-  }
-  ctx.strokeStyle = '#a8ac8366';
-  ctx.lineWidth = 3;
-  ctx.strokeRect(ARENA.left, ARENA.top, ARENA.size, ARENA.size);
+  drawFloor(theme);
   if (g.chapter === 2) for (const belt of CONVEYORS) {
     const y = belt.y;
     ctx.fillStyle = '#17231e';
@@ -551,7 +539,7 @@ function draw() {
       ellipse(b.x - 1, b.y - 1, 2, 2, '#ffe8dc');
     }
   }
-  if ((g.mode === 'play' || networkTest.isClient) && !touchMove) {
+  if ((g.mode === 'play' || networkTest.isClient) && inputMode !== 'touch') {
     ctx.strokeStyle = '#f8e8baa0';
     ctx.lineWidth = 1.5;
     ctx.beginPath();
@@ -564,6 +552,35 @@ function draw() {
   }
   ctx.restore();
   drawOpponentArrow();
+}
+// Stage floor: broad tiles and a centre seal, low contrast so attacks stay readable.
+function drawFloor(theme) {
+  const tiles = 8, size = ARENA.size / tiles;
+  ctx.save();
+  ctx.fillStyle = theme.grid;
+  ctx.globalAlpha = .5;
+  for (let row = 0; row < tiles; row++) for (let col = row % 2; col < tiles; col += 2) {
+    ctx.fillRect(ARENA.left + col * size, ARENA.top + row * size, size, size);
+  }
+  ctx.globalAlpha = .16;
+  ctx.strokeStyle = ctx.fillStyle = theme.accent;
+  ctx.lineWidth = 6;
+  for (const radius of [118, 96]) {
+    ctx.beginPath();
+    ctx.arc(ARENA.centerX, ARENA.centerY, radius, 0, Math.PI * 2);
+    ctx.stroke();
+  }
+  ctx.beginPath();
+  for (let i = 0; i < 10; i++) {
+    const a = -Math.PI / 2 + i * Math.PI / 5, radius = i % 2 ? 29 : 74;
+    ctx.lineTo(ARENA.centerX + Math.cos(a) * radius, ARENA.centerY + Math.sin(a) * radius);
+  }
+  ctx.closePath();
+  ctx.fill();
+  ctx.globalAlpha = .7;
+  ctx.lineWidth = 6;
+  ctx.strokeRect(ARENA.left, ARENA.top, ARENA.size, ARENA.size);
+  ctx.restore();
 }
 // Online, each player has a different view; point at an opponent outside it.
 function drawOpponentArrow() {
