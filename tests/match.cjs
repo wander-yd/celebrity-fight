@@ -4,7 +4,7 @@ const fs = require('fs'), vm = require('vm'), assert = require('node:assert/stri
 const { harness } = require('./harness.cjs');
 const env = {};
 vm.createContext(env);
-for (const file of ['weapon.js', 'pickup.js', 'actor-state.js', 'projectile.js', 'effects.js', 'characters.js', 'boss-skills.js', 'match.js', 'core.js', 'controller.js', 'ai.js']) {
+for (const file of ['weapon.js', 'pickup.js', 'actor-state.js', 'projectile.js', 'effects.js', 'characters.js', 'boss-skills.js', 'upgrades.js', 'match.js', 'core.js', 'controller.js', 'ai.js']) {
   vm.runInContext(fs.readFileSync('dist/' + file, 'utf8'), env, { filename: file });
 }
 const { Arena } = env.VoidArena, Match = vm.runInContext('VoidMatch', env), AI = vm.runInContext('VoidAI', env);
@@ -208,4 +208,15 @@ test('one person can play a whole match on either side from the menu', () => {
     h.click('versus-start');
     assert.notEqual(h.run('game.duel.side'), side);
   }
+});
+test('campaign upgrades never reach a match', () => {
+  const game = new Arena(seeded(5));
+  game.newRun();
+  game.items = ['term', 'tower', 'rush', 'detail', 'pardon', 'backlash'];
+  game.startDuel(1);
+  assert.equal(game.items.length, 0);
+  game.duel.countdown = 0;
+  run(game, 1, {}, [{ jumpPressed: true }]);
+  assert.equal(game.room.clones.length, 0);
+  assert.equal(game.boss.maxhp, 185, 'Boss health in a match ignores the campaign growth');
 });

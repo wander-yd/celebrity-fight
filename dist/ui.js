@@ -272,7 +272,7 @@ function syncOverlay() {
   } else if (game.mode === 'paused') {
     const canTouch = inputMode === 'touch' || window.navigator.maxTouchPoints > 0;
     const mine = game.duel && (playsHunter() ? game.player.items : game.duel.bossItems);
-    show('<div class="pause-primary"><h2>Paused</h2><button class="primary" id="resume" aria-label="Resume" title="Resume">RESUME</button></div><p class="pause-summary">' + (game.duel ? 'Round ' + game.duel.round + ' · ' + scoreLine() : 'Level ' + game.chapter + ' / 3 · Score ' + game.score + ' · ' + Math.floor(game.time) + ' seconds') + '</p><details class="pause-section" id="pause-controls"><summary>Controls &amp; help</summary><p id="controls-help-text"></p></details><details class="pause-section" id="pause-build"><summary>Your build · ' + (mine || game.items).length + ' upgrades</summary><div class="pause-build">' + (mine ? mine.map(id => VoidMatch.find(id)).map(u => '<div class="pause-item"><b>' + u.icon + ' ' + u.name + '</b><p>' + u.action + '. ' + u.desc + '</p></div>').join('') || '<p>No upgrades selected yet.</p>' : buildDetails()) + '</div></details><div class="pause-settings"><button class="small icon-button" id="sound" aria-label="Mute sound" title="Mute sound"></button><button class="small restart-button" id="restart" aria-label="Restart run" title="Restart run">' + uiIcon('restart') + ' RESTART</button><button class="small" id="to-menu">MENU</button>' + (canTouch ? '<button class="small pause-wide" id="edit-buttons">MOVE TOUCH BUTTONS</button>' : '') + '</div>');
+    show('<div class="pause-primary"><h2>Paused</h2><button class="primary" id="resume" aria-label="Resume" title="Resume">RESUME</button></div><p class="pause-summary">' + (game.duel ? 'Round ' + game.duel.round + ' · ' + scoreLine() : 'Level ' + game.chapter + ' / ' + THEMES.length + ' · Wave ' + game.wave + ' / ' + VoidUpgrades.RULES.waves + ' · Score ' + game.score + ' · ' + Math.floor(game.time) + ' seconds') + '</p><details class="pause-section" id="pause-controls"><summary>Controls &amp; help</summary><p id="controls-help-text"></p></details><details class="pause-section" id="pause-build"><summary>Your build · ' + (mine || game.items).length + ' upgrades</summary><div class="pause-build">' + (mine ? mine.map(id => VoidMatch.find(id)).map(u => '<div class="pause-item"><b>' + u.icon + ' ' + u.name + '</b><p>' + u.action + '. ' + u.desc + '</p></div>').join('') || '<p>No upgrades selected yet.</p>' : buildDetails()) + '</div></details><div class="pause-settings"><button class="small icon-button" id="sound" aria-label="Mute sound" title="Mute sound"></button><button class="small restart-button" id="restart" aria-label="Restart run" title="Restart run">' + uiIcon('restart') + ' RESTART</button><button class="small" id="to-menu">MENU</button>' + (canTouch ? '<button class="small pause-wide" id="edit-buttons">MOVE TOUCH BUTTONS</button>' : '') + '</div>');
     if (canTouch) button('edit-buttons', () => buttonEditor.open());
     menuButton('to-menu', returnToMenu);
     button('resume', () => game.pause());
@@ -284,28 +284,37 @@ function syncOverlay() {
       updateSoundButton();
     };
   } else if (game.mode === 'upgrade') {
-    show('<h2>Build a <em>better bad idea.</em></h2><p>Level ' + game.chapter + ' cleared. Pick one upgrade. Next Boss: ' + bossName(THEMES[game.chapter]) + '</p><div class="choices">' + game.offer.map((u, i) => {
-      const partner = game.items.find(id => synergy(id, u.id));
-      return '<button class="choice" id="pick' + i + '"><span>' + u.icon + '</span><b>' + u.name + '</b><small class="choice-action">' + itemAction(u.id) + '</small><small class="choice-detail">' + u.desc + '</small>' + (partner ? '<small class="synergy">SYNERGY WITH ' + UPGRADES.find(x => x.id === partner).name + ': ' + synergy(partner, u.id) + '</small>' : '') + '</button>';
-    }).join('') + '</div>');
+    const dropped = game.offerKind === 'super', last = game.wave >= VoidUpgrades.RULES.waves;
+    const head = dropped ? '<h2>' + bossName(game.theme) + ' dropped a <em>super upgrade.</em></h2>' : '<h2>Build a <em>better bad idea.</em></h2>',
+      next = dropped ? 'Next: level ' + (game.chapter + 1) + ', ' + bossName(THEMES[game.chapter]) + '.' : last ? 'Next: ' + bossName(game.theme) + ', the Boss.' : 'Next: wave ' + (game.wave + 1) + ' of ' + VoidUpgrades.RULES.waves + '.';
     if (game.offer.length === 0) {
-      show('<h2>Build complete.</h2><p>You own every upgrade. Next Boss: ' + bossName(THEMES[game.chapter]) + '.</p><button class="primary" id="buildContinue">NEXT LEVEL ↗</button>');
+      show('<h2>Build complete.</h2><p>You own every upgrade. ' + next + '</p><button class="primary" id="buildContinue">CONTINUE ↗</button>');
       button('buildContinue', () => game.takeOffer(0));
-    } else game.offer.forEach((_, i) => button('pick' + i, () => game.takeOffer(i)));
+    } else {
+      show(head + '<p>' + (dropped ? 'Pick one. It lasts for the whole run. ' : 'Wave ' + game.wave + ' cleared. Pick one upgrade. ') + next + '</p><div class="choices' + (dropped ? ' super' : '') + '">' + game.offer.map((u, i) => {
+        const copy = game.level(u.id) + 1, card = VoidUpgrades.text(u, copy), partner = game.items.find(id => synergy(id, u.id));
+        return '<button class="choice" id="pick' + i + '"><span>' + u.icon + '</span>' + (game.offerWhy[i] ? '<i class="choice-why">' + game.offerWhy[i] + '</i>' : '') + '<b>' + u.name + (copy > 1 ? ' II' : '') + '</b><small class="choice-action">' + itemAction(u, copy) + '</small><small class="choice-detail">' + card.desc + '</small>' + (partner ? '<small class="synergy">SYNERGY WITH ' + UPGRADES.find(x => x.id === partner).name + ': ' + synergy(partner, u.id) + '</small>' : '') + '</button>';
+      }).join('') + '</div>');
+      game.offer.forEach((_, i) => button('pick' + i, () => game.takeOffer(i)));
+    }
   } else if (['dead', 'win'].includes(game.mode)) {
     const win = game.mode === 'win';
     const { best, beaten } = recordBest(),
       stats = [['Score', game.score], ['Time', Math.floor(game.time) + 's'], ['Level', game.chapter + ' / ' + THEMES.length], [beaten ? 'New best!' : 'Best', best]];
-    show('<h2>' + (win ? 'Victory. <em>At what cost?</em>' : 'Dropped <em>the cash.</em>') + '</h2>' + (win ? '<p>All three Bosses are defeated.</p>' : '') + '<dl class="result-stats">' + stats.map(([name, value], i) => '<div' + (i === 3 && beaten ? ' class="result-best"' : '') + '><dt>' + name + '</dt><dd>' + value + '</dd></div>').join('') + '</dl><div class="menu-list"><button class="primary restart-button" id="again" aria-label="Restart run" title="Restart run">' + uiIcon('restart') + ' RESTART</button><button class="small" id="to-menu">MENU</button></div>');
+    show('<h2>' + (win ? 'Victory. <em>At what cost?</em>' : 'Dropped <em>the cash.</em>') + '</h2>' + (win ? '<p>All five Bosses are defeated.</p>' : '') + '<dl class="result-stats">' + stats.map(([name, value], i) => '<div' + (i === 3 && beaten ? ' class="result-best"' : '') + '><dt>' + name + '</dt><dd>' + value + '</dd></div>').join('') + '</dl><div class="menu-list"><button class="primary restart-button" id="again" aria-label="Restart run" title="Restart run">' + uiIcon('restart') + ' RESTART</button><button class="small" id="to-menu">MENU</button></div>');
     menuButton('to-menu', returnToMenu);
     button('again', () => game.newRun());
   }
 }
+// Every upgrade in the campaign build once, with how many copies it has.
+function buildList() {
+  return [...new Set(game.items)].map(id => {
+    const u = VoidUpgrades.find(UPGRADES, id), copy = game.level(id);
+    return { ...u, copy, isSuper: VoidUpgrades.SUPERS.includes(u), title: u.name + (copy > 1 ? ' II' : ''), desc: u.desc + (copy > 1 ? ' ' + VoidUpgrades.SECOND[id].desc : '') };
+  });
+}
 function buildDetails() {
-  return game.items.map(id => {
-    const u = UPGRADES.find(u => u.id === id);
-    return '<div class="pause-item"><b>' + u.icon + ' ' + u.name + '</b><p>' + u.desc + '</p></div>';
-  }).join('') + (game.items.length === 2 && synergy(...game.items) ? '<p class="buildsynergy">SYNERGY: ' + synergy(...game.items) + '</p>' : '') + (game.items.length ? '' : '<p>No upgrades selected yet.</p>');
+  return buildList().map(u => '<div class="pause-item"><b>' + u.icon + ' ' + u.title + '</b>' + (u.isSuper ? ' <i class="super-tag">SUPER</i>' : '') + '<p>' + u.desc + '</p></div>').join('') + (game.items.length === 2 && synergy(...game.items) ? '<p class="buildsynergy">SYNERGY: ' + synergy(...game.items) + '</p>' : '') + (game.items.length ? '' : '<p>No upgrades selected yet.</p>');
 }
 function setHudText(id, value) {
   const el = document.getElementById(id);
@@ -356,9 +365,9 @@ function hud() {
   const tutorial = ['tutorialIntro', 'tutorial', 'tutorialSuccess', 'tutorialDone'].includes(game.mode);
   document.getElementById('debug-status').hidden = !game.debugInvincible;
   document.getElementById('health').style.color = heartFlash > 0 ? '#fff3dd' : '#ff6a61';
-  const equipped = game.items.map(id => UPGRADES.find(u => u.id === id));
-  setHudText('equipped', game.duel ? (seatLabel(p) + ' ' + upgradeIcons(p.items)).trim() : equipped.length ? equipped.map(u => u.icon).join('  ') : '');
-  document.getElementById('equipped').title = equipped.map(u => u.name).join(', ');
+  const equipped = buildList();
+  setHudText('equipped', game.duel ? (seatLabel(p) + ' ' + upgradeIcons(p.items)).trim() : equipped.length ? equipped.map(u => u.icon + (u.copy > 1 ? '²' : '')).join('  ') : '');
+  document.getElementById('equipped').title = equipped.map(u => u.title).join(', ');
   setHudText('health', game.debugInvincible ? '∞ HEARTS' : '♥ '.repeat(Math.max(0, p.hp)) + '♡ '.repeat(Math.max(0, p.maxhp - p.hp)));
   const mate = document.getElementById('partner-health');
   mate.hidden = !game.partner;
@@ -371,7 +380,7 @@ function hud() {
     if (mate.dataset.view !== view) mate.innerHTML = mate.dataset.view = view;
   }
   setHudText('chapter-label', tutorial ? '' : game.duel ? 'ROUND ' + game.duel.round : game.mode === 'bossPractice' ? 'BOSS PRACTICE' : 'LEVEL ' + game.chapter + ' / ' + THEMES.length);
-  setHudText('wave-label', tutorial ? '' : game.duel ? scoreLine() : game.mode === 'bossPractice' ? 'TRAINING HUNTER' : game.mode === 'reward' ? '' : boss ? 'MINIONS ' + game.remaining() : 'ENEMIES ' + game.spawned + ' / ' + game.waveTotal);
+  setHudText('wave-label', tutorial ? '' : game.duel ? scoreLine() : game.mode === 'bossPractice' ? 'TRAINING HUNTER' : game.mode === 'reward' ? '' : boss ? 'MINIONS ' + game.remaining() : 'WAVE ' + game.wave + ' / ' + VoidUpgrades.RULES.waves + ' · ENEMIES ' + game.spawned + ' / ' + game.waveTotal);
   setHudText('boss-label', game.duel ? (boss.name + ' ' + upgradeIcons(game.duel.bossItems)).trim() : game.mode === 'bossPractice' ? boss.name : game.mode === 'reward' ? 'ARENA CLEAR' : boss ? boss.dead ? 'BOSS DOWN · ENEMIES LEFT: ' + game.remaining() : bossName(game.theme) + (boss.hp < boss.maxhp * .5 ? ' / ENRAGED' : '') : tutorial ? 'PRACTICE' : 'NEXT: ' + bossName(game.theme));
   const meter = document.getElementById('boss-meter'),
     // Before the Boss arrives, the same bar fills as the wave spawns.
@@ -437,15 +446,15 @@ function keyHints() {
     : [['WASD', 'move'], ['CLICK', 'attack'], ['SPACE', 'jump'], ['P', 'pause']];
   return keys.map(([key, use]) => '<li><kbd>' + key + '</kbd>' + use + '</li>').join('');
 }
-function itemAction(id) {
-  return {
+function itemAction(u, copy = 1) {
+  return VoidUpgrades.text(u, copy).action || {
     pull: 'Land → pull enemies together',
     settle: 'Land → hit inside → explosion',
     bounce: 'Swing → echo into another enemy',
     clone: 'Jump → leave a fighting clone',
     landing: 'Land → leave a slowing zone',
     chain: 'Land → mark enemies → death shards'
-  }[id];
+  }[u.id];
 }
 function arenaStageSize(viewWidth, viewHeight) {
   return {
@@ -508,7 +517,7 @@ function controlDescription() {
 function updateControlHints() {
   const help = document.getElementById('controls-help-text'),
     hint = document.getElementById('control-hint');
-  if (help) help.textContent = controlDescription() + '. After a Boss, walk into the health kit to heal and choose an upgrade.';
+  if (help) help.textContent = controlDescription() + '. After a Boss, walk into the golden case to heal and choose a super upgrade.';
   if (hint) hint.innerHTML = keyHints();
   canvas.setAttribute('aria-label', controlDescription());
   updateTutorialInstruction();

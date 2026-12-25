@@ -5,7 +5,7 @@ const { harness } = require('./harness.cjs');
 let now = 1000;
 const env = { performance: { now: () => now }, setTimeout: () => 0, clearTimeout() {} };
 vm.createContext(env);
-for (const file of ['weapon.js', 'pickup.js', 'actor-state.js', 'projectile.js', 'effects.js', 'characters.js', 'boss-skills.js', 'match.js', 'core.js', 'controller.js', 'ai.js', 'transport.js', 'network.js']) {
+for (const file of ['weapon.js', 'pickup.js', 'actor-state.js', 'projectile.js', 'effects.js', 'characters.js', 'boss-skills.js', 'upgrades.js', 'match.js', 'core.js', 'controller.js', 'ai.js', 'transport.js', 'network.js']) {
   vm.runInContext(fs.readFileSync('dist/' + file, 'utf8'), env, { filename: file });
 }
 const { Arena, PLAYER_ABILITIES } = env.VoidArena;

@@ -2,6 +2,13 @@
 
 // Boss attack patterns. Arena owns cooldowns, movement, hit resolution and damage.
 const VoidBossSkills = Object.freeze({
+  // Campaign versions of match skills. Their numbers stay apart, so match balance never changes the campaign.
+  CAMPAIGN: Object.freeze({
+    rings: { kind: 'double', shots: 6, slow: 105, fast: 165 }, enragedRings: { kind: 'double', shots: 8, slow: 115, fast: 175 },
+    mines: { kind: 'mines', count: 2, cap: 6, radius: 58, trigger: 42, fuse: .65, life: 11 },
+    seekers: { kind: 'seekers', shots: 2, speed: 145 }, enragedSeekers: { kind: 'seekers', shots: 3, speed: 150 },
+    salvo: { kind: 'salvo', count: 6, gap: 84, radius: 50, delay: 1.05, step: .14 }
+  }),
   SLAM: VoidCast.find('khamenei').boss.slam,
   // The three skills of a player-controlled Boss. Campaign Bosses use only `fire`.
   beginSlam(arena, boss, rules, target) {
@@ -147,10 +154,42 @@ const VoidBossSkills = Object.freeze({
       for (let i = 0; i < 12; i++) arena.bullet(boss, i * Math.PI / 6 + boss.age * .42, 150, 6);
       for (let i = -1; i <= 1; i++) arena.bullet(boss, aim + i * .12, 230);
       boss.cd = enraged ? .9 : 1.3;
-    } else {
+    } else if (chapter === 3) {
       this.practiceVolley(arena, boss);
       this.practiceStrike(arena, boss, arena.player);
       boss.cd = enraged ? 1 : 1.5;
+    } else if (chapter === 4) {
+      // Two rings at two speeds; mines on every second turn.
+      this.volley(arena, boss, enraged ? this.CAMPAIGN.enragedRings : this.CAMPAIGN.rings, arena.player);
+      if (boss.cycle++ % 2 === 0) this.strike(arena, boss, this.CAMPAIGN.mines, arena.player);
+      boss.cd = enraged ? 1.3 : 1.7;
+    } else {
+      // A fan and following shots; a line of missiles, then one on the player, in turns.
+      for (let i = enraged ? -3 : -2; i <= (enraged ? 3 : 2); i++) arena.bullet(boss, aim + i * .3, 185);
+      this.volley(arena, boss, enraged ? this.CAMPAIGN.enragedSeekers : this.CAMPAIGN.seekers, arena.player);
+      if (boss.cycle++ % 2 === 0) this.strike(arena, boss, this.CAMPAIGN.salvo, arena.player);
+      // The line starts away from him, so standing close needs its own answer.
+      else this.practiceStrike(arena, boss, arena.player);
+      boss.cd = enraged ? 1 : 1.4;
+    }
+  },
+  // Levels four and five: what a Boss does once when it passes 68% and 35% health.
+  escalate(arena, boss, chapter, phase) {
+    const count = 3 + phase;
+    if (chapter === 4) {
+      arena.say('WINTER CAME EARLY.', 3);
+      const { radius, trigger, fuse, life } = this.CAMPAIGN.mines;
+      for (let i = 0; i < count; i++) {
+        const a = i * Math.PI * 2 / count, x = arena.player.x + Math.cos(a) * 135, y = arena.player.y + Math.sin(a) * 135;
+        if (arena.onFloor(x, y)) arena.hazard(x, y, radius, fuse, 'mine', { ownerId: boss.id, mine: { arm: .7, life, trigger } });
+      }
+    } else {
+      arena.say('THE PARADE NEVER ENDS.', 3);
+      const face = Math.atan2(arena.player.y - boss.y, arena.player.x - boss.x);
+      for (let i = 0; i < count; i++) {
+        const a = face + i * Math.PI * 2 / count;
+        this.strike(arena, boss, this.CAMPAIGN.salvo, { x: boss.x + Math.cos(a) * 100, y: boss.y + Math.sin(a) * 100 });
+      }
     }
   }
 });

@@ -3,7 +3,7 @@
 const fs = require('fs'), vm = require('vm'), assert = require('node:assert/strict');
 const env = {};
 vm.createContext(env);
-for (const file of ['weapon.js', 'pickup.js', 'actor-state.js', 'projectile.js', 'effects.js', 'characters.js', 'boss-skills.js', 'match.js', 'core.js', 'controller.js', 'ai.js', 'sprites.js']) {
+for (const file of ['weapon.js', 'pickup.js', 'actor-state.js', 'projectile.js', 'effects.js', 'characters.js', 'boss-skills.js', 'upgrades.js', 'match.js', 'core.js', 'controller.js', 'ai.js', 'sprites.js']) {
   vm.runInContext(fs.readFileSync('dist/' + file, 'utf8'), env, { filename: file });
 }
 const { Arena } = env.VoidArena, Cast = vm.runInContext('VoidCast', env), AI = vm.runInContext('VoidAI', env), Sprites = vm.runInContext('VoidSprites', env);

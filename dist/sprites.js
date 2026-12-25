@@ -370,7 +370,7 @@ const VoidSprites = (() => {
     r('#f4f1e6', -10, -14, 20, 13); r('#fff', -10, -14, 20, 1); r('#c9c2b0', -10, -3, 20, 2); r('#c9c2b0', 8, -13, 2, 11); r('#d93a3f', -2, -12, 4, 9); r('#d93a3f', -4, -10, 8, 4);
   };
   return Object.freeze({
-    INK, CREAM, IMP, heroArt, bossArts: [bidenArt, bearArt, khameneiArt], figures, impArt,
+    INK, CREAM, IMP, heroArt, bossArts: [bidenArt, bearArt, khameneiArt, bigPutin, bigKim], figures, impArt,
     fallenArt, plateSide, plateFront, poopArt, orbArt, coinArt, kitArt, missileArt
   });
 })();

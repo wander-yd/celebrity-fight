@@ -312,6 +312,25 @@ body .overlay {
 .choice .choice-action { margin:8px 0; color:#a8232c; font-size:17px; line-height:1.3; }
 .choice .choice-detail { margin:0; color:#465070; font-size:16px; line-height:1.35; }
 .choice .synergy { margin-top:10px; padding-top:10px; border-top:1px solid #1b254033; color:#1f5a3c; font-size:15px; line-height:1.35; }
+/* Cards arrive for a moment before they can be pressed, so a last swing never picks one. */
+.overlay[data-mode="upgrade"] .choice { animation:deal .45s ease-out backwards; }
+.overlay[data-mode="upgrade"] .choice:nth-child(2) { animation-delay:.06s; }
+.overlay[data-mode="upgrade"] .choice:nth-child(3) { animation-delay:.12s; }
+@keyframes deal {
+  from { opacity:0; transform:translateY(18px); pointer-events:none; }
+  99% { opacity:1; transform:none; pointer-events:none; }
+  to { pointer-events:auto; }
+}
+.choice .choice-why { display:block; margin:0 0 6px; color:#5a647e; font:700 13px/1.2 var(--text); letter-spacing:.04em; }
+/* Super upgrades: the gold edition. */
+.choices.super .choice { border-top-color:#b3801d; background:linear-gradient(#ffe9a8,#ffd15c); box-shadow:0 6px 0 #7a5410; }
+.choices.super .choice span { background:#1b2540; color:#ffd15c; }
+.choices.super .choice .choice-action { color:#7d1820; }
+.choices.super .choice .choice-detail { color:#2c3550; }
+.super-tag { margin-left:6px; padding:1px 7px; border-radius:3px; background:var(--gold); color:var(--ink); font:700 12px/1.5 var(--text); }
+@media (prefers-reduced-motion:reduce) {
+  @keyframes deal { from { pointer-events:none; } 99% { pointer-events:none; } to { pointer-events:auto; } }
+}
 @media (max-width:650px) {
   .choices { gap:14px; }
   .choice { position:relative; min-height:0; padding:14px 14px 14px 78px; }
@@ -327,6 +346,7 @@ body .overlay {
   .key-hints { margin-top:14px; }
   .overlay-tools,.overlay[data-mode="menu"] .overlay-tools { margin-top:4px; }
   .choices { gap:12px; margin-top:4px; }
+  .arena-vitals #equipped { max-width:27vw; white-space:normal; }
   .choice { position:relative; padding:12px; }
   .choice span { position:absolute; right:10px; top:10px; width:36px; height:36px; margin:0; font-size:20px; }
   .boss-intro { height:92px; bottom:10px; }
@@ -444,3 +464,5 @@ body .overlay {
   #game-stage:has(#partner-health[data-count="2"]:not([hidden])) .boss-panel { top:calc(max(10px,env(safe-area-inset-top)) + 98px); }
   #game-stage:has(#partner-health[data-count="2"]:not([hidden])) :is(.arena-message,.arena-instruction) { top:190px; }
 }
+.codex-grid { grid-template-columns:repeat(auto-fit,minmax(min(280px,100%),1fr)); }
+.codex-cardhead h3 { font-size:18px; overflow-wrap:normal; }

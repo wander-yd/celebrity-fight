@@ -5,7 +5,7 @@ const assert = require('node:assert/strict'),
   vm = require('node:vm');
 const env = {};
 vm.createContext(env);
-for (const file of ['weapon', 'pickup', 'actor-state', 'projectile', 'characters', 'boss-skills']) vm.runInContext(fs.readFileSync('dist/' + file + '.js', 'utf8'), env);
+for (const file of ['weapon', 'pickup', 'actor-state', 'projectile', 'characters', 'boss-skills', 'upgrades']) vm.runInContext(fs.readFileSync('dist/' + file + '.js', 'utf8'), env);
 for (const file of ['core', 'camera']) vm.runInContext(fs.readFileSync('dist/' + file + '.js', 'utf8'), env);
 const {
   ARENA,
